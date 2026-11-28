@@ -64,7 +64,22 @@ const schema = z.object({
   };
 
   requireSetting(config.COOKIE_SECURE, 'COOKIE_SECURE', 'must be true in production.');
-  requireSetting(config.DATABASE_SSL, 'DATABASE_SSL', 'must be true in production.');
+
+  let databaseHost = '';
+
+  try {
+    databaseHost = new URL(config.DATABASE_URL).hostname;
+  } catch {
+    requireSetting(false, 'DATABASE_URL', 'must be a valid database URL.');
+  }
+
+  const isLocalDatabase = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(databaseHost);
+
+  requireSetting(
+    config.DATABASE_SSL || isLocalDatabase,
+    'DATABASE_SSL',
+    'must be true for remote production databases.'
+  );
   requireSetting(config.STORAGE_DRIVER !== 'none', 'STORAGE_DRIVER', 'must enable private file storage in production.');
   requireSetting(!config.RATE_LIMIT_DISABLED, 'RATE_LIMIT_DISABLED', 'must be false in production.');
   requireSetting(
