@@ -2,7 +2,7 @@ const id = (DataTypes, Sequelize) => ({
   type: DataTypes.UUID,
   primaryKey: true,
   allowNull: false,
-  defaultValue: Sequelize.literal('gen_random_uuid()'),
+  defaultValue: Sequelize.UUIDV4,
 });
 
 export async function up({ context: { queryInterface, Sequelize } }) {

@@ -6,7 +6,7 @@ const id = (DataTypes, Sequelize) => ({
   type: DataTypes.UUID,
   primaryKey: true,
   allowNull: false,
-  defaultValue: Sequelize.literal('gen_random_uuid()'),
+  defaultValue: Sequelize.UUIDV4,
 });
 const timestamps = (DataTypes, Sequelize) => ({
   createdAt: { type: DataTypes.DATE, allowNull: false, defaultValue: Sequelize.fn('now') },

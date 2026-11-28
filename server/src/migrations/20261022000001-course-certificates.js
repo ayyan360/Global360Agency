@@ -1,7 +1,7 @@
 export async function up({ context: { queryInterface, Sequelize } }) {
   const { DataTypes } = Sequelize;
   await queryInterface.createTable('course_certificates', {
-    id: { type: DataTypes.UUID, primaryKey: true, allowNull: false, defaultValue: Sequelize.literal('gen_random_uuid()') },
+    id: { type: DataTypes.UUID, primaryKey: true, allowNull: false, defaultValue: Sequelize.UUIDV4 },
     enrollmentId: { type: DataTypes.UUID, allowNull: false, references: { model: 'course_enrollments', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'RESTRICT' },
     certificateNumber: { type: DataTypes.STRING(40), allowNull: false },
     recipientName: { type: DataTypes.STRING(120), allowNull: false },
