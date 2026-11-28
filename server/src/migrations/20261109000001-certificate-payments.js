@@ -15,7 +15,7 @@ export async function up({ context: { queryInterface, Sequelize } }) {
     CREATE TYPE enum_certificate_payment_requests_status AS ENUM ('pending', 'approved', 'rejected');
   `);
   await queryInterface.createTable('certificate_payment_requests', {
-    id: { type: DataTypes.UUID, primaryKey: true, allowNull: false, defaultValue: Sequelize.literal('gen_random_uuid()') },
+    id: { type: DataTypes.UUID, primaryKey: true, allowNull: false, defaultValue: Sequelize.UUIDV4 },
     userId: { type: DataTypes.UUID, allowNull: false, references: { model: 'users', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'CASCADE' },
     certificateType: { type: 'enum_certificate_payment_requests_certificateType', allowNull: false },
     courseCertificateId: { type: DataTypes.UUID, references: { model: 'course_certificates', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'CASCADE' },

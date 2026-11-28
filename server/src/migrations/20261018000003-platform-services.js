@@ -3,7 +3,7 @@
  */
 export async function up({ context: { queryInterface, Sequelize } }) {
   const { DataTypes } = Sequelize;
-  const id = { type: DataTypes.UUID, primaryKey: true, allowNull: false, defaultValue: Sequelize.literal('gen_random_uuid()') };
+  const id = { type: DataTypes.UUID, primaryKey: true, allowNull: false, defaultValue: Sequelize.UUIDV4 };
   const createdAt = { type: DataTypes.DATE, allowNull: false, defaultValue: Sequelize.fn('now') };
 
   await queryInterface.sequelize.query(
