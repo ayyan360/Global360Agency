@@ -146,10 +146,14 @@ export async function up({ context: { queryInterface, Sequelize } }) {
     assignedBy: fk(DataTypes, 'users', { allowNull: true, onDelete: 'SET NULL' }),
     ...timestamps(DataTypes, Sequelize),
   });
-  // enrollmentId NULL means "whole program"; NULLS NOT DISTINCT prevents duplicate program-wide assignments.
+  // Separate partial indexes enforce uniqueness for enrollment-specific and program-wide assignments.
   await q(`
     CREATE UNIQUE INDEX internship_reviewer_assignments_unique
-      ON internship_reviewer_assignments ("programId", "reviewerId", "enrollmentId") NULLS NOT DISTINCT;
+      ON internship_reviewer_assignments ("programId", "reviewerId", "enrollmentId")
+      WHERE "enrollmentId" IS NOT NULL;
+    CREATE UNIQUE INDEX internship_reviewer_assignments_program_reviewer_unique
+      ON internship_reviewer_assignments ("programId", "reviewerId")
+      WHERE "enrollmentId" IS NULL;
   `);
   await queryInterface.addIndex('internship_reviewer_assignments', ['reviewerId']);
 
