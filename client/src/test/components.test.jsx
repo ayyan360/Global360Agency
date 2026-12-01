@@ -85,12 +85,12 @@ describe('UI components', () => {
   it('CourseCard links to the course and does not invent ratings', () => {
     render(
       <MemoryRouter>
-        <CourseCard course={{ id: '1', title: 'Web Basics', slug: 'web-basics', category: 'Web Development', level: 'beginner', lessonCount: 12, rating: null, reviewCount: 0, isFree: true }} />
+        <CourseCard course={{ id: '1', title: 'Web Basics', slug: 'web-basics', category: 'Web Development', level: 'beginner', lessonCount: 12, rating: null, reviewCount: 0 }} />
       </MemoryRouter>
     );
     expect(screen.getByRole('link', { name: 'Web Basics' })).toHaveAttribute('href', '/courses/web-basics');
     expect(screen.getByText('No reviews yet')).toBeInTheDocument();
-    expect(screen.getByText('Free')).toBeInTheDocument();
+    expect(screen.getByText('Video: subscription · Live: Premium')).toBeInTheDocument();
   });
 
   it('CourseThumbnail prefers the uploaded image, then falls back to the first lecture thumbnail', () => {

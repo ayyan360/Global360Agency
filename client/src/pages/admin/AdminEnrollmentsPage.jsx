@@ -31,6 +31,8 @@ export default function AdminEnrollmentsPage() {
           { key: 'user', header: 'Student', render: (e) => <div><Link to={`/admin/students/${e.user.id}`} className="font-semibold hover:text-primary">{e.user.name}</Link><p className="text-xs text-muted">{e.user.email}</p></div> },
           { key: 'course', header: 'Course', render: (e) => <Link to={`/admin/courses/${e.course.id}`} className="hover:text-primary">{e.course.title}</Link> },
           { key: 'progress', header: 'Progress', render: (e) => <div className="flex min-w-32 items-center gap-2"><ProgressBar value={e.progress} size="sm" /><span className="text-xs">{e.progress}%</span></div> },
+          { key: 'learningMode', header: 'Learning', render: (e) => e.learningMode === 'live' ? `Live tutor · PKR ${Number(e.courseFeeAmount).toLocaleString()}` : 'Video lessons' },
+          { key: 'paymentStatus', header: 'Access', render: (e) => e.paymentStatus === 'not_required' ? 'Subscription included' : <StatusBadge status={e.paymentStatus} /> },
           { key: 'enrolledAt', header: 'Enrolled', render: (e) => <span className="text-muted">{formatDate(e.enrolledAt)}</span> },
           { key: 'status', header: 'Status', render: (e) => <StatusBadge status={e.status} /> },
         ]}

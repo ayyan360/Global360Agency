@@ -7,6 +7,7 @@ import { ContactMessage, User } from '../models/index.js';
 import { notify } from '../services/notificationService.js';
 import { sequelize } from '../models/index.js';
 import { isStorageConfigured } from '../services/storage/index.js';
+import * as courseOutline from '../services/courseOutlineService.js';
 
 export async function health(_req, res) {
   let database = 'ok';
@@ -76,4 +77,17 @@ export async function getInternship(req, res) {
 
 export async function verify(req, res) {
   ok(res, await verifyCertificate(req.params.certificateNumber));
+}
+
+export async function listCourseOutlines(_req, res) {
+  ok(res, await courseOutline.listCourseOutlines());
+}
+
+export async function getCourseOutlineImage(req, res) {
+  const { stream, mimeType } = await courseOutline.getCourseOutlineImage(req.params.id);
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox");
+  res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+  stream.pipe(res);
 }

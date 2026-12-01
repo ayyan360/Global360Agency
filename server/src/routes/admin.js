@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import { requirePermission } from '../middleware/auth.js';
-import { taskPdfUpload } from '../middleware/upload.js';
+import { courseOutlineImageUpload, taskPdfUpload } from '../middleware/upload.js';
 import { uploadLimiter } from '../middleware/rateLimits.js';
 import * as S from '../validators/schemas.js';
 import { idParam, uuid, isoDate } from '../validators/common.js';
@@ -35,6 +35,8 @@ r.get('/courses', courseMgr, v({ query: S.adminCourseQuery }), A.listCourses);
 r.post('/courses', courseMgr, v({ body: S.courseCreateBody }), A.createCourse);
 r.get('/courses/:id', courseMgr, v({ params: idParam }), A.getCourse);
 r.patch('/courses/:id', courseMgr, v({ params: idParam, body: S.courseUpdateBody }), A.updateCourse);
+r.post('/courses/:id/live-sessions', courseMgr, v({ params: idParam, body: S.courseLiveSessionBody }), A.createCourseLiveSession);
+r.delete('/courses/:id/live-sessions/:sessionId', courseMgr, v({ params: z.object({ id: uuid, sessionId: uuid }) }), A.deleteCourseLiveSession);
 r.delete('/courses/:id', courseMgr, v({ params: idParam }), A.deleteCourse);
 r.get('/courses/:id/enrollments', courseMgr, v({ params: idParam, query: pageOnly }), A.courseEnrollments);
 r.post('/courses/:id/lock-curriculum', courseMgr, v({ params: idParam }), A.lockCourseCurriculum);
@@ -112,5 +114,7 @@ r.patch('/messages/:id', perm('messages:manage'), v({ params: idParam, body: S.m
 r.get('/audit-logs', perm('reports:view'), v({ query: S.auditQuery }), A.auditLogs);
 r.get('/settings', perm('settings:manage'), A.getSettings);
 r.put('/settings', perm('settings:manage'), v({ body: S.settingsBody }), A.updateSettings);
+r.post('/course-outlines', perm('settings:manage'), uploadLimiter, courseOutlineImageUpload, v({ body: S.courseOutlineBody }), A.uploadCourseOutline);
+r.delete('/course-outlines/:id', perm('settings:manage'), v({ params: z.object({ id: z.string().uuid().or(z.literal('legacy')) }) }), A.deleteCourseOutline);
 
 export default r;

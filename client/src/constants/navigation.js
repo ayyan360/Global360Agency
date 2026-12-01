@@ -19,12 +19,14 @@ import {
   PieChart,
   Settings,
   ShieldCheck,
+  CreditCard,
 } from 'lucide-react';
 
 export const STUDENT_NAV = [
   { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/student/courses', label: 'My Courses', icon: BookOpen },
   { to: '/student/progress', label: 'Learning Progress', icon: TrendingUp },
+  { to: '/student/subscription', label: 'Subscription', icon: CreditCard },
   { section: 'Internship' },
   { to: '/student/internship', label: 'Internship', icon: Briefcase, end: true },
   { to: '/student/internship/tasks', label: 'Tasks', icon: ListChecks },
@@ -51,7 +53,9 @@ export const ADMIN_NAV = [
   { to: '/admin/internship-tasks', label: 'Internship Tasks', icon: CalendarDays, perms: ['internships:manage'] },
   { to: '/admin/reviews', label: 'Submission Reviews', icon: ListChecks, perms: ['submissions:review-assigned'] },
   { to: '/admin/certificates', label: 'Certificates', icon: Award, perms: ['certificates:manage'] },
+  { to: '/admin/payments', label: 'Payment Approvals', icon: CreditCard, perms: ['certificates:manage'] },
   { section: 'Platform', perms: ['messages:manage', 'reports:view', 'settings:manage'] },
+  { to: '/admin/course-outlines', label: 'Course Outlines', icon: BookOpen, perms: ['settings:manage'] },
   { to: '/admin/messages', label: 'Contact Messages', icon: MessageSquare, perms: ['messages:manage'] },
   { to: '/admin/reports', label: 'Reports', icon: PieChart, perms: ['reports:view'] },
   { to: '/admin/audit-log', label: 'Audit Log', icon: ShieldCheck, perms: ['reports:view'] },

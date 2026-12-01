@@ -10,13 +10,13 @@ const HIGHLIGHTS = [
   { icon: CalendarDays, title: 'Three-Month Program', text: '12 weeks of structured work' },
   { icon: Briefcase, title: 'Real Daily Tasks', text: 'Practical work Monday–Friday' },
   { icon: MessagesSquare, title: 'Mentor Feedback', text: 'Every submission is reviewed' },
-  { icon: Gift, title: 'Free Internship', text: 'No fees at any stage' },
+  { icon: Gift, title: 'Flexible Access', text: 'Free, standalone, or subscription' },
   { icon: Award, title: 'Completion Certificate', text: 'For qualifying participants' },
 ];
 
 const STEPS = [
   { icon: Send, title: 'Apply', text: 'Choose a track and submit your application with your motivation and skills.' },
-  { icon: UserCheck, title: 'Get Approved', text: 'Our team reviews applications. Approved participants get a personal internship dashboard.' },
+  { icon: UserCheck, title: 'Get Enrolled', text: 'Active Standard/Premium members are approved automatically; other applications are reviewed by our team.' },
   { icon: ClipboardCheck, title: 'Complete and Submit Tasks', text: 'Each working day brings a practical task. Submit your work and act on reviewer feedback.' },
   { icon: Award, title: 'Earn Your Certificate', text: 'Meet the completion requirements with a final score of at least 70% to receive a verifiable certificate.' },
 ];
@@ -25,20 +25,20 @@ const WHY = [
   { icon: Rocket, title: 'Practical experience', text: 'Work on realistic tasks that mirror what teams do every day.' },
   { icon: MessagesSquare, title: 'Mentorship & feedback', text: 'Reviewers assess your work with marks and actionable comments.' },
   { icon: FolderGit2, title: 'Portfolio development', text: 'Finish with weekly deliverables and a capstone you can show.' },
-  { icon: Gift, title: 'Free participation', text: 'No application fee, no program fee, no certificate fee.' },
+  { icon: Gift, title: 'Flexible access', text: 'Subscriptions are optional; free and standalone access are available.' },
 ];
 
 const FAQ = [
-  ['Is the internship really free?', 'Yes. There are no fees to apply, participate or receive a certificate.'],
+  ['How do I access an internship?', 'Subscriptions are optional. A program with no access fee is free; otherwise, use Standard/Premium access or purchase a standalone pass. Your progress is saved if subscription access expires.'],
   ['How much time do I need?', 'Plan for around 2–3 hours on each working day (Monday to Friday). Saturdays and Sundays are days off.'],
   ['How is my work assessed?', 'Each task has maximum marks. Reviewers assess your submission and either approve it, request a revision, or reject it with feedback. A submission only counts once a reviewer finalizes its assessment.'],
-  ['What do I need to earn the certificate?', 'The program must have ended, all of your required submissions must be assessed, you must meet the completion requirement, and your final score — total marks awarded divided by total available marks on required tasks — must be at least 70%. Missed required tasks count as zero.'],
+  ['What do I need to earn the certificate?', 'The program must have ended, all required submissions must be assessed, you must meet the completion requirement, and your final score — total marks awarded divided by total available marks on required tasks — must meet the program threshold. Missed required tasks count as zero. Certificate fees are included when the certificate is issued during an active subscription; otherwise payment is required unless you redeem an eligible one-time live-course voucher.'],
   ['Is a job or placement guaranteed?', 'No. The internship gives you practical experience, feedback and portfolio work, but it does not guarantee employment, placement or a certificate.'],
   ['Can someone verify my certificate?', 'Yes. Every certificate has a unique ID and a public verification page that shows only the essential details.'],
 ];
 
 export default function InternshipLandingPage() {
-  useDocumentTitle('Free Internship Program');
+  useDocumentTitle('Internship Program');
   const { data: programs, loading, error, reload } = useApi('/internships');
   const open = programs?.find((p) => p.applicationWindow?.isOpen);
 
@@ -48,12 +48,12 @@ export default function InternshipLandingPage() {
         <div className="pointer-events-none absolute -left-32 top-10 size-80 rounded-full bg-primary-50" aria-hidden="true" />
         <div className="container-page relative grid items-center gap-10 py-12 md:grid-cols-[1.05fr_1fr] lg:py-16">
           <div>
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary"><Sparkles className="size-3.5" aria-hidden="true" /> Free internship program</p>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary"><Sparkles className="size-3.5" aria-hidden="true" /> Optional plans · free or standalone access</p>
             <h1 className="mt-5 text-[2.3rem] font-extrabold leading-[1.1] sm:text-5xl">
               Gain Real Experience. <br className="hidden sm:block" />
               <span className="text-primary">Build Your Future.</span>
             </h1>
-            <p className="mt-5 max-w-lg leading-7 text-muted">Join our free three-month internship program, work on practical tasks, develop your skills and build your portfolio.</p>
+            <p className="mt-5 max-w-lg leading-7 text-muted">Apply with Standard/Premium access, a standalone pass, or for free when a program has no access fee. Work on practical tasks, develop your skills and build your portfolio. Eligible subscriptions include certificate fees, and live-course graduates can use a one-time voucher.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink to={open ? `/internship/apply/${open.slug}` : '#tracks'} size="lg" iconRight={ArrowRight}>Apply Now</ButtonLink>
               <ButtonLink to="#how-it-works" size="lg" variant="secondary">Learn More</ButtonLink>
@@ -154,7 +154,7 @@ export default function InternshipLandingPage() {
       <section className="container-page pb-16">
         <div className="rounded-[20px] bg-primary px-6 py-10 text-center text-white sm:px-10">
           <h2 className="text-2xl font-bold text-white sm:text-3xl">Ready to start your internship?</h2>
-          <p className="mx-auto mt-2 max-w-xl text-primary-100">Apply for free and start building real experience with mentor feedback.</p>
+          <p className="mx-auto mt-2 max-w-xl text-primary-100">Choose any available program; its details show whether access is free or has a standalone fee.</p>
           <ButtonLink to={open ? `/internship/apply/${open.slug}` : '#tracks'} variant="white" size="lg" className="mt-6" iconRight={ArrowRight}>Apply Now</ButtonLink>
         </div>
       </section>

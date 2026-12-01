@@ -1,21 +1,25 @@
 import { QueryTypes } from 'sequelize';
+import crypto from 'node:crypto';
 import { issueCourseCertificate } from './courseCertificateService.js';
 import {
   sequelize,
   Course,
   CourseModule,
   Lesson,
+  CourseLiveSession,
   CourseEnrollment,
   CourseCertificate,
+  CourseCompletionVoucher,
   LessonProgress,
   Review,
   Wishlist,
   User,
 } from '../models/index.js';
-import { notFound, forbidden, conflict, badRequest, unauthorized } from '../utils/errors.js';
+import { notFound, forbidden, conflict, unauthorized } from '../utils/errors.js';
 import { canManageCourse, firstLessonVideoAttribute, serializeCourseCard } from './courseService.js';
-import { certificatePaymentSummary } from './certificatePaymentService.js';
+import { certificatePaymentSummary, courseEnrollmentPaymentSummary } from './certificatePaymentService.js';
 import { youtubeThumbnailUrl } from '../utils/youtube.js';
+import { hasSubscriptionAccess } from './subscriptionService.js';
 
 /** Per-course lesson totals and completed counts for a user, straight from PostgreSQL. */
 export async function courseProgressFor(userId, courseIds) {
@@ -53,12 +57,37 @@ async function orderedLessons(courseId, transaction) {
   });
 }
 
-export async function enrollInCourse(user, courseId) {
+export async function enrollInCourse(user, courseId, learningMode = 'video') {
   const course = await Course.findByPk(courseId);
   if (!course || course.status !== 'published') throw notFound('Course not found.');
-  if (!course.isFree) throw badRequest('This course is not available for free enrollment.');
+  const included = await hasSubscriptionAccess(user.id, learningMode === 'live' ? 'premium' : 'basic');
+  const fee = included ? 0 : Number(learningMode === 'live' ? course.liveCourseFee : course.videoCourseFee);
+  const paymentRequired = !included && fee > 0;
+  const existing = await CourseEnrollment.findOne({ where: { userId: user.id, courseId: course.id } });
+  if (existing) {
+    if (existing.learningMode !== learningMode) throw conflict('You are already enrolled using a different learning option.');
+    if (existing.paymentStatus === 'approved' || included) {
+      throw conflict('You are already enrolled in this course.', { code: 'ALREADY_ENROLLED' });
+    }
+    if (existing.paymentStatus === 'not_required' && paymentRequired) {
+      await existing.update({ courseFeeAmount: fee, paymentStatus: 'pending' });
+      return { enrollment: existing, course };
+    }
+    if (existing.paymentStatus === 'not_required' && !paymentRequired) {
+      throw conflict('You are already enrolled in this course.', { code: 'ALREADY_ENROLLED' });
+    }
+    if (existing.paymentStatus === 'pending') throw conflict('You are already enrolled in this course.', { code: 'ALREADY_ENROLLED' });
+    throw forbidden('Your course access has ended. Renew an eligible subscription or purchase standalone access.');
+  }
   try {
-    const enrollment = await CourseEnrollment.create({ userId: user.id, courseId: course.id, status: 'active' });
+    const enrollment = await CourseEnrollment.create({
+      userId: user.id,
+      courseId: course.id,
+      courseFeeAmount: fee,
+      learningMode,
+      paymentStatus: paymentRequired ? 'pending' : 'not_required',
+      status: 'active',
+    });
     return { enrollment, course };
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
@@ -66,6 +95,22 @@ export async function enrollInCourse(user, courseId) {
     }
     throw err;
   }
+}
+
+export async function issueCourseCompletionVoucher(enrollment, { transaction } = {}) {
+  const premiumActive = await hasSubscriptionAccess(enrollment.userId, 'premium', { transaction });
+  const course = enrollment.learningMode === 'live' && enrollment.paymentStatus === 'not_required'
+    ? await Course.findByPk(enrollment.courseId, { attributes: ['liveCourseFee'], transaction })
+    : null;
+  const freeLiveAccess = Number(course?.liveCourseFee) <= 0;
+  if (enrollment.learningMode !== 'live' || (enrollment.paymentStatus !== 'approved' && !premiumActive && !freeLiveAccess) || enrollment.status !== 'completed') return null;
+  const existing = await CourseCompletionVoucher.findOne({ where: { courseEnrollmentId: enrollment.id }, transaction });
+  if (existing) return existing;
+  return CourseCompletionVoucher.create({
+    courseEnrollmentId: enrollment.id,
+    userId: enrollment.userId,
+    code: `G360-${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+  }, { transaction });
 }
 
 /**
@@ -88,6 +133,18 @@ export async function getLessonForViewer(user, lessonId) {
     enrollment = await CourseEnrollment.findOne({ where: { userId: user.id, courseId: course.id } });
   }
   const enrolled = Boolean(enrollment && enrollment.status !== 'cancelled');
+  if (enrolled && enrollment.learningMode === 'live' && !manager) {
+    throw forbidden('This enrollment uses live tutor sessions. Open My Courses to view your approved schedule and meeting links.');
+  }
+  const subscriptionAccess = enrolled
+    ? await hasSubscriptionAccess(user.id, enrollment.learningMode === 'live' ? 'premium' : 'basic')
+    : false;
+  const standaloneFee = enrollment?.learningMode === 'live' ? course.liveCourseFee : course.videoCourseFee;
+  const freeAccess = enrolled && enrollment.paymentStatus === 'not_required' && Number(standaloneFee) <= 0;
+  const paid = enrolled && (enrollment.paymentStatus === 'approved' || subscriptionAccess || freeAccess);
+  if (enrolled && !paid && !lesson.isPreview && !manager) throw forbidden(enrollment.paymentStatus === 'pending'
+    ? 'Your course payment is awaiting admin approval.'
+    : 'Your subscription access has ended. Renew an eligible plan or purchase standalone course access to continue.');
   if (!lesson.isPreview && !enrolled && !manager) {
     if (!user) throw unauthorized('Please log in and enroll to access this lesson.');
     throw forbidden('Enroll in this course to access this lesson.');
@@ -122,7 +179,7 @@ export async function getLessonForViewer(user, lessonId) {
       durationSeconds: l.durationSeconds,
       isPreview: l.isPreview,
       isCompleted: completedIds.has(l.id),
-      isLocked: !(l.isPreview || enrolled || manager),
+      isLocked: !(l.isPreview || (enrolled && paid) || manager),
     });
   }
 
@@ -150,7 +207,9 @@ export async function getLessonForViewer(user, lessonId) {
     progress: { completedLessons: completed, totalLessons: total, progress: total ? Math.round((completed / total) * 100) : 0 },
     viewer: {
       isEnrolled: enrolled,
-      canTrackProgress: enrolled && (enrollment.status !== 'completed' || !course.curriculumLocked),
+      learningMode: enrollment?.learningMode || null,
+      paymentStatus: enrollment?.paymentStatus || null,
+      canTrackProgress: enrolled && enrollment.learningMode === 'video' && paid && (enrollment.status !== 'completed' || !course.curriculumLocked),
       curriculumLocked: course.curriculumLocked,
     },
   };
@@ -162,9 +221,16 @@ export async function setLessonCompletion(user, lessonId, isCompleted = true) {
   const courseId = lesson.module.courseId;
 
   return sequelize.transaction(async (transaction) => {
-    const course = await Course.findByPk(courseId, { attributes: ['curriculumLocked'], transaction, lock: transaction.LOCK.UPDATE });
+    const course = await Course.findByPk(courseId, { attributes: ['curriculumLocked', 'videoCourseFee'], transaction, lock: transaction.LOCK.UPDATE });
     const enrollment = await CourseEnrollment.findOne({ where: { userId: user.id, courseId }, transaction, lock: transaction.LOCK.UPDATE });
     if (!enrollment || enrollment.status === 'cancelled') throw forbidden('Enroll in this course to track progress.');
+    if (enrollment.learningMode === 'live') throw forbidden('Live-course progress is managed by your course team.');
+    const subscriptionAccess = await hasSubscriptionAccess(user.id, 'basic', { transaction });
+    const freeAccess = enrollment.paymentStatus === 'not_required' && Number(course.videoCourseFee) <= 0;
+    if (enrollment.paymentStatus === 'pending' && !subscriptionAccess) throw forbidden('Your course payment is awaiting admin approval.');
+    if (enrollment.paymentStatus !== 'approved' && !subscriptionAccess && !freeAccess) {
+      throw forbidden('Purchase this course or subscribe to continue learning.');
+    }
     if (enrollment.status === 'completed' && course.curriculumLocked) throw conflict('This course enrollment is already completed.');
 
     const [progress] = await LessonProgress.findOrCreate({
@@ -219,6 +285,8 @@ async function enrolledCourses(userId) {
           'category',
           'level',
           'isFree',
+          'videoCourseFee',
+          'liveCourseFee',
           'isSample',
           'status',
           'curriculumLocked',
@@ -227,7 +295,7 @@ async function enrolledCourses(userId) {
         ],
         include: [{ model: User, as: 'instructor', attributes: ['id', 'name'] }],
       },
-      { model: CourseCertificate, as: 'certificate', attributes: ['id', 'certificateNumber', 'recipientName', 'completionDate', 'issuedAt'] },
+      { model: CourseCertificate, as: 'certificate', attributes: ['id', 'certificateNumber', 'recipientName', 'completionDate', 'feeWaived', 'issuedAt'] },
     ],
     order: [['enrolledAt', 'DESC']],
   });
@@ -247,13 +315,18 @@ async function enrolledCourses(userId) {
       certificateType: 'course',
       certificate: enrollment.certificate,
       userId,
-      fee: enrollment.course.certificateFee,
+      fee: enrollment.certificate.feeWaived ? 0 : enrollment.course.certificateFee,
     });
   }));
   const paymentByEnrollment = new Map(enrollments.map((enrollment, index) => [enrollment.id, paymentSummaries[index]]));
   for (const e of enrollments) {
     if (e.status === 'cancelled') continue;
-    const p = progress[e.courseId] || { totalLessons: 0, completedLessons: 0, progress: 0 };
+    const subscriptionAccess = await hasSubscriptionAccess(userId, e.learningMode === 'live' ? 'premium' : 'basic');
+    const standaloneFee = e.learningMode === 'live' ? e.course.liveCourseFee : e.course.videoCourseFee;
+    const freeAccess = e.paymentStatus === 'not_required' && Number(standaloneFee) <= 0;
+    const p = e.learningMode === 'video'
+      ? progress[e.courseId] || { totalLessons: 0, completedLessons: 0, progress: 0 }
+      : { totalLessons: 0, completedLessons: 0, progress: 0 };
     let continueLessonId = lastMap[e.courseId] || null;
     if (!continueLessonId || p.progress === 100 || e.status === 'completed') {
       const lessons = await orderedLessons(e.courseId);
@@ -264,7 +337,7 @@ async function enrolledCourses(userId) {
     }
     items.push({
       enrollmentId: e.id,
-      status: p.totalLessons > 0 && p.progress === 100 ? 'completed' : 'active',
+      status: e.learningMode === 'live' ? e.status : p.totalLessons > 0 && p.progress === 100 ? 'completed' : 'active',
       enrolledAt: e.enrolledAt,
       completedAt: e.completedAt,
       course: {
@@ -279,10 +352,33 @@ async function enrolledCourses(userId) {
         isSample: e.course.isSample,
         curriculumLocked: e.course.curriculumLocked,
         certificateFee: e.course.certificateFee,
+        videoCourseFee: e.course.videoCourseFee,
+        liveCourseFee: e.course.liveCourseFee,
         instructor: e.course.instructor ? { id: e.course.instructor.id, name: e.course.instructor.name } : null,
       },
       certificate: e.certificate ? e.certificate.toJSON() : null,
       certificatePayment: e.certificate ? paymentByEnrollment.get(e.id) : null,
+      learningMode: e.learningMode,
+      paymentStatus: e.paymentStatus,
+      accessActive: e.paymentStatus === 'approved' || subscriptionAccess || freeAccess,
+      liveCoursePayment: e.paymentStatus === 'pending' && !subscriptionAccess
+        ? await courseEnrollmentPaymentSummary(e, userId, e.courseFeeAmount)
+        : null,
+      liveSessions: e.learningMode === 'live' && (e.paymentStatus === 'approved' || subscriptionAccess || freeAccess)
+        ? (await CourseLiveSession.findAll({ where: { courseId: e.courseId }, order: [['startsAt', 'ASC']] })).map((session) => ({
+            id: session.id,
+            title: session.title,
+            startsAt: session.startsAt,
+            durationMinutes: session.durationMinutes,
+            meetingUrl: session.meetingUrl,
+          }))
+        : [],
+      completionVoucher: e.learningMode === 'live' && e.status === 'completed'
+        ? await CourseCompletionVoucher.findOne({
+            where: { courseEnrollmentId: e.id, userId },
+            attributes: ['code', 'redeemedAt'],
+          }).then((voucher) => voucher?.toJSON() || null)
+        : null,
       ...p,
       remainingLessons: p.totalLessons - p.completedLessons,
       continueLessonId,
@@ -344,6 +440,14 @@ export async function studentProgress(user) {
 export async function upsertReview(user, courseId, { rating, comment }) {
   const enrollment = await CourseEnrollment.findOne({ where: { userId: user.id, courseId } });
   if (!enrollment || enrollment.status === 'cancelled') throw forbidden('Only enrolled students can review this course.');
+  const liveSubscriptionAccess = enrollment.learningMode === 'live' && await hasSubscriptionAccess(user.id, 'premium');
+  const course = enrollment.learningMode === 'live'
+    ? await Course.findByPk(courseId, { attributes: ['liveCourseFee'] })
+    : null;
+  const freeLiveAccess = enrollment.paymentStatus === 'not_required' && Number(course?.liveCourseFee) <= 0;
+  if (enrollment.learningMode === 'live' && enrollment.paymentStatus !== 'approved' && !liveSubscriptionAccess && !freeLiveAccess) {
+    throw forbidden('Approve your live-course payment before reviewing the course.');
+  }
   const [review, created] = await Review.findOrCreate({ where: { userId: user.id, courseId }, defaults: { userId: user.id, courseId, rating, comment } });
   if (!created) await review.update({ rating, comment });
   return review;

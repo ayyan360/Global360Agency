@@ -5,6 +5,7 @@ import {
   Course,
   CourseModule,
   Lesson,
+  CourseLiveSession,
   CourseEnrollment,
   CourseCertificate,
   LessonProgress,
@@ -20,11 +21,12 @@ import { uniqueSlug } from '../utils/slug.js';
 import { can } from '../utils/permissions.js';
 import { audit } from './auditService.js';
 import { hashPassword, revokeAllSessions, serializeUser } from './authService.js';
-import { courseProgressFor } from './learningService.js';
+import { courseProgressFor, issueCourseCompletionVoucher } from './learningService.js';
 import { firstLessonVideoAttribute } from './courseService.js';
 import { issueCourseCertificate } from './courseCertificateService.js';
 import { notify } from './notificationService.js';
 import { youtubeThumbnailUrl } from '../utils/youtube.js';
+import { hasSubscriptionAccess } from './subscriptionService.js';
 
 // ---------------- Dashboard ----------------
 
@@ -250,6 +252,7 @@ export async function adminGetCourse(user, id) {
     include: [
       { model: User, as: 'instructor', attributes: ['id', 'name', 'email'] },
       { model: CourseModule, as: 'modules', include: [{ model: Lesson, as: 'lessons' }] },
+      { model: CourseLiveSession, as: 'liveSessions', order: [['startsAt', 'ASC']] },
     ],
     order: [
       [{ model: CourseModule, as: 'modules' }, 'position', 'ASC'],
@@ -374,6 +377,19 @@ export async function deleteLesson(user, id) {
   });
 }
 
+export async function createCourseLiveSession(user, courseId, data) {
+  await findManagedCourse(user, courseId);
+  const position = await CourseLiveSession.count({ where: { courseId } });
+  return CourseLiveSession.create({ ...data, courseId, position });
+}
+
+export async function deleteCourseLiveSession(user, sessionId) {
+  const session = await CourseLiveSession.findByPk(sessionId);
+  if (!session) throw notFound('Live session not found.');
+  await findManagedCourse(user, session.courseId);
+  await session.destroy();
+}
+
 export async function reorderLessons(user, moduleId, orderedIds) {
   const mod = await findManagedModule(user, moduleId);
   await sequelize.transaction(async (transaction) => {
@@ -408,30 +424,38 @@ export async function completeCourseEnrollment(user, courseId, enrollmentId, { i
     });
     if (!enrollment) throw notFound('Course enrollment not found.');
     if (enrollment.status === 'cancelled') throw conflict('Cancelled enrollments cannot be completed.');
+    const premiumAccess = await hasSubscriptionAccess(enrollment.userId, 'premium', { transaction });
+    const freeLiveAccess = enrollment.paymentStatus === 'not_required' && Number(course.liveCourseFee) <= 0;
+    if (enrollment.learningMode === 'live' && enrollment.paymentStatus !== 'approved' && !premiumAccess && !freeLiveAccess) {
+      throw conflict('An active Premium subscription or approved live-course payment is required before completing this enrollment.');
+    }
 
     const lessons = await Lesson.findAll({
       include: [{ model: CourseModule, as: 'module', where: { courseId }, attributes: [] }],
       attributes: ['id'],
       transaction,
     });
-    if (!lessons.length) throw badRequest('Add at least one lesson before completing this course enrollment.');
+    if (!lessons.length && enrollment.learningMode !== 'live') throw badRequest('Add at least one lesson before completing this course enrollment.');
 
     const completedAt = enrollment.completedAt || new Date();
-    await LessonProgress.bulkCreate(
-      lessons.map((lesson) => ({
-        userId: enrollment.userId,
-        lessonId: lesson.id,
-        courseId,
-        isCompleted: true,
-        completedAt,
-        lastViewedAt: completedAt,
-      })),
-      { updateOnDuplicate: ['isCompleted', 'completedAt', 'lastViewedAt'], transaction }
-    );
+    if (lessons.length) {
+      await LessonProgress.bulkCreate(
+        lessons.map((lesson) => ({
+          userId: enrollment.userId,
+          lessonId: lesson.id,
+          courseId,
+          isCompleted: true,
+          completedAt,
+          lastViewedAt: completedAt,
+        })),
+        { updateOnDuplicate: ['isCompleted', 'completedAt', 'lastViewedAt'], transaction }
+      );
+    }
     const wasCompleted = enrollment.status === 'completed';
     await enrollment.update({ status: 'completed', completedAt }, { transaction });
     const learner = await User.findByPk(enrollment.userId, { transaction });
-    const certificate = course.curriculumLocked ? await issueCourseCertificate(enrollment, learner, { transaction }) : null;
+    const certificate = course.curriculumLocked && lessons.length ? await issueCourseCertificate(enrollment, learner, { transaction }) : null;
+    const completionVoucher = await issueCourseCompletionVoucher(enrollment, { transaction });
 
     if (!wasCompleted) {
       await audit({
@@ -443,9 +467,20 @@ export async function completeCourseEnrollment(user, courseId, enrollmentId, { i
         ip,
         transaction,
       });
+      if (completionVoucher) {
+        await notify({
+          userId: enrollment.userId,
+          type: 'live_course_completed',
+          title: 'Your live course is complete',
+          message: `Your teaching team marked ${course.title} as complete. Your one-time internship certificate voucher ${completionVoucher.code} is ready in My Courses.`,
+          resourceType: 'CourseEnrollment',
+          resourceId: enrollment.id,
+          link: '/student/courses',
+        }, { transaction });
+      }
     }
 
-    return { enrollment, certificate, certificateIssued: Boolean(certificate) };
+    return { enrollment, certificate, certificateIssued: Boolean(certificate), completionVoucher };
   });
 }
 

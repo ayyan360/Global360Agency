@@ -4,7 +4,15 @@ import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Alert, Button, Card } from '../common/ui.jsx';
 
-export function CertificatePaymentPanel({ certificateType, certificateId, payment, onSubmitted }) {
+export function CertificatePaymentPanel({
+  certificateType,
+  certificateId,
+  payment,
+  onSubmitted,
+  receiptEndpoint = `/student/certificate-payments/${certificateType}/${certificateId}/receipt`,
+  heading = 'Your certificate is ready',
+  paymentLabel = 'certificate fee',
+}) {
   const toast = useToast();
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -36,7 +44,7 @@ export function CertificatePaymentPanel({ certificateType, certificateId, paymen
     try {
       const body = new FormData();
       body.append('receipt', file);
-      await api.post(`/student/certificate-payments/${certificateType}/${certificateId}/receipt`, body);
+      await api.post(receiptEndpoint, body);
       setFile(null);
       toast.success('Receipt submitted. Our team will review your payment within 24 hours.');
       await onSubmitted?.();
@@ -54,16 +62,16 @@ export function CertificatePaymentPanel({ certificateType, certificateId, paymen
           <CreditCard className="size-5" aria-hidden="true" />
         </span>
         <div>
-          <h3 className="font-semibold">Your certificate is ready</h3>
+          <h3 className="font-semibold">{heading}</h3>
           <p className="mt-1 text-sm text-muted">
-            Pay the certificate fee of <strong className="text-ink">{payment.currency} {Number(payment.amount).toLocaleString()}</strong>, then upload an image of your payment receipt. The certificate will be available after our team approves it.
+            Submit the {paymentLabel} of <strong className="text-ink">{payment.currency} {Number(payment.amount).toLocaleString()}</strong> using the instructions below, then upload an image of your payment receipt. Our team must approve it before access is granted.
           </p>
         </div>
       </div>
 
       {payment.status === 'pending' && (
         <Alert tone="info" className="mt-4">
-          Your payment receipt was submitted. Our team will review it within 24 hours. You can download your certificate after approval.
+          Your payment receipt was submitted. Our team will review it within 24 hours. Access will be granted after approval.
         </Alert>
       )}
 

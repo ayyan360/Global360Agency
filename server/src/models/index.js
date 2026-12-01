@@ -5,8 +5,11 @@ import {
   Course,
   CourseModule,
   Lesson,
+  CourseLiveSession,
   CourseEnrollment,
   CourseCertificate,
+  CourseCompletionVoucher,
+  Subscription,
   LessonProgress,
   Review,
   Wishlist,
@@ -48,16 +51,25 @@ CourseModule.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
 CourseModule.hasMany(Lesson, { foreignKey: 'moduleId', as: 'lessons' });
 Lesson.belongsTo(CourseModule, { foreignKey: 'moduleId', as: 'module' });
 
+Course.hasMany(CourseLiveSession, { foreignKey: 'courseId', as: 'liveSessions', onDelete: 'CASCADE' });
+CourseLiveSession.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
+
 User.hasMany(CourseEnrollment, { foreignKey: 'userId', as: 'courseEnrollments' });
 CourseEnrollment.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 Course.hasMany(CourseEnrollment, { foreignKey: 'courseId', as: 'enrollments' });
 CourseEnrollment.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
 CourseEnrollment.hasOne(CourseCertificate, { foreignKey: 'enrollmentId', as: 'certificate' });
 CourseCertificate.belongsTo(CourseEnrollment, { foreignKey: 'enrollmentId', as: 'enrollment' });
+CourseEnrollment.hasOne(CourseCompletionVoucher, { foreignKey: 'courseEnrollmentId', as: 'completionVoucher' });
+CourseCompletionVoucher.belongsTo(CourseEnrollment, { foreignKey: 'courseEnrollmentId', as: 'courseEnrollment' });
+User.hasMany(Subscription, { foreignKey: 'userId', as: 'subscriptions' });
+Subscription.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 CertificatePaymentRequest.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 CertificatePaymentRequest.belongsTo(User, { foreignKey: 'reviewedBy', as: 'reviewer' });
 CertificatePaymentRequest.belongsTo(CourseCertificate, { foreignKey: 'courseCertificateId', as: 'courseCertificate' });
 CertificatePaymentRequest.belongsTo(InternshipCertificate, { foreignKey: 'internshipCertificateId', as: 'internshipCertificate' });
+CertificatePaymentRequest.belongsTo(CourseEnrollment, { foreignKey: 'courseEnrollmentId', as: 'courseEnrollment' });
+CertificatePaymentRequest.belongsTo(Subscription, { foreignKey: 'subscriptionId', as: 'subscription' });
 
 LessonProgress.belongsTo(Lesson, { foreignKey: 'lessonId', as: 'lesson' });
 LessonProgress.belongsTo(Course, { foreignKey: 'courseId', as: 'course' });
@@ -76,6 +88,7 @@ InternshipHoliday.belongsTo(InternshipProgram, { foreignKey: 'programId', as: 'p
 
 InternshipProgram.hasMany(InternshipApplication, { foreignKey: 'programId', as: 'applications' });
 InternshipApplication.belongsTo(InternshipProgram, { foreignKey: 'programId', as: 'program' });
+CertificatePaymentRequest.belongsTo(InternshipProgram, { foreignKey: 'internshipProgramId', as: 'internshipProgram' });
 InternshipApplication.belongsTo(User, { foreignKey: 'userId', as: 'applicant' });
 InternshipApplication.belongsTo(User, { foreignKey: 'reviewedBy', as: 'reviewer' });
 User.hasMany(InternshipApplication, { foreignKey: 'userId', as: 'internshipApplications' });
@@ -127,8 +140,11 @@ export {
   Course,
   CourseModule,
   Lesson,
+  CourseLiveSession,
   CourseEnrollment,
   CourseCertificate,
+  CourseCompletionVoucher,
+  Subscription,
   LessonProgress,
   Review,
   Wishlist,

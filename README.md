@@ -1,6 +1,6 @@
 # Global360
 
-**Full-stack learning platform and free internship management system.**
+**Full-stack learning platform with self-paced courses, paid live tutoring, and internship management.**
 
 Global360 combines a public course website and learning dashboard with a complete three-month internship workflow: applications, Monday–Friday task scheduling, submissions with secure uploads, reviewer assessments, server-side scoring, automatic PDF certificates and public certificate verification.
 
@@ -87,14 +87,18 @@ Edit `server/.env`:
 | `GROQ_MODEL` | Groq chat model (defaults to `openai/gpt-oss-120b`) |
 
 The signed-in AI assistant can explain general learning topics and help users navigate Global360. It receives only a validated page category (not page contents or account-specific data) to tailor navigation guidance.
-| Certificate fees | Set per course in the course editor and per internship program in the program editor; set to `0` for free certificates |
+| Learning fees | Configure standalone video/live course fees and internship pass/certificate fees in the relevant admin editors. Subscription plans are Basic PKR 15,000, Standard PKR 30,000, and Premium PKR 50,000, each for six months. |
 | `STORAGE_DRIVER` | `local` (default), `s3` (optional), or `none` (uploads disabled); production needs persistent storage |
 | `ENABLE_JOBS` | Run background jobs inside the API process (default `true`) |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Used only by `npm run db:create-admin` |
 
 The server refuses to start with a clear message if required variables are missing or invalid. Never commit `.env` files (they are git-ignored).
 
-Certificate payment instructions are configurable in **Admin → Settings**. Receipt images are stored through the configured private storage driver, reviewed in **Admin → Certificates → Certificate payment receipts**, and paid certificates can only be downloaded after an authorized admin approves the receipt.
+The six-month subscription plans are: **Basic (PKR 15,000)** for all video courses, **Standard (PKR 30,000)** for video courses and internships, and **Premium (PKR 50,000)** for video and live courses plus internships. Access starts after an administrator approves the subscription receipt. Certificate fees are waived when the certificate is issued during an active subscription; course and internship progress is retained after expiry.
+
+Set standalone video and live course fees in **Admin → Courses**, and standalone internship access and certificate fees in the program editor. A zero standalone fee means the relevant subscription is required. Add live class times and Google Meet links in the course's **Live schedule** tab; live schedules remain private and are available only while Premium access is active or after a standalone live-course payment is approved. Eligible completed live-course learners receive a one-time voucher that can cover one qualifying internship certificate fee.
+
+Payment instructions are configurable in **Admin → Settings**. Receipt images are stored through the configured private storage driver and reviewed in **Admin → Certificates**. Paid live classes and certificates are unlocked only after an authorized admin approves the receipt.
 
 ## 5. Install, migrate, seed
 

@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { Alert, Button, ButtonLink, Checkbox, ErrorState, Input, PageLoader, Textarea, StatusBadge } from '../../components/common/ui.jsx';
 import { SeatedLearnerIllustration } from '../../components/common/Illustrations.jsx';
 import { formatDate } from '../../utils/format.js';
+import { CertificatePaymentPanel } from '../../components/student/CertificatePaymentPanel.jsx';
 import NotFoundPage from '../errors/NotFoundPage.jsx';
 
 const optionalUrl = z.string().trim().max(500).refine((v) => !v || /^https?:\/\/[^\s]+\.[^\s]+/i.test(v), 'Enter a valid http(s) URL').optional();
@@ -32,6 +33,7 @@ export default function InternshipApplyPage() {
   const { data: program, loading, error, reload } = useApi(`/internships/${slug}`);
   const [submitError, setSubmitError] = useState(null);
   const [done, setDone] = useState(false);
+  const [autoApproved, setAutoApproved] = useState(false);
   useDocumentTitle('Apply for Internship');
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema), values: { fullName: user?.name || '', phone: user?.phone || '', education: '', experience: '', skills: '', motivation: '', portfolioUrl: '' } });
 
@@ -49,6 +51,8 @@ export default function InternshipApplyPage() {
         ? 'You are already enrolled in this internship.'
         : viewer?.application && ['pending', 'under_review', 'waitlisted'].includes(viewer.application.status)
           ? 'You already have an active application for this program.'
+            : !viewer?.access?.entitled
+                ? 'Purchase a standalone pass or use Standard/Premium access to apply.'
           : !program.applicationWindow.isOpen
             ? 'Applications for this program are not open.'
             : null;
@@ -56,7 +60,8 @@ export default function InternshipApplyPage() {
   const onSubmit = async ({ agree, ...values }) => {
     setSubmitError(null);
     try {
-      await api.post(`/internships/${program.id}/applications`, { ...values, agreeToTerms: agree });
+      const response = await api.post(`/internships/${program.id}/applications`, { ...values, agreeToTerms: agree });
+      setAutoApproved(response.data.data.status === 'approved');
       setDone(true);
       window.scrollTo(0, 0);
     } catch (err) {
@@ -79,20 +84,42 @@ export default function InternshipApplyPage() {
           {done ? (
             <div className="flex flex-col items-center py-12 text-center" role="status">
               <CheckCircle2 className="size-14 text-success" aria-hidden="true" />
-              <h1 className="mt-4 text-2xl font-bold">Application submitted</h1>
-              <p className="mt-2 max-w-md text-muted">Thanks for applying to <b>{program.title}</b>. Your application status is <b>Pending</b>. We'll notify you in your dashboard when it has been reviewed.</p>
+              <h1 className="mt-4 text-2xl font-bold">{autoApproved ? 'You’re enrolled' : 'Application submitted'}</h1>
+              <p className="mt-2 max-w-md text-muted">
+                {autoApproved
+                  ? `Your active subscription includes ${program.title}. Your internship dashboard is ready.`
+                  : <>Thanks for applying to <b>{program.title}</b>. Your application is pending review. We'll notify you in your dashboard when it has been reviewed.</>}
+              </p>
               <div className="mt-6 flex gap-3">
-                <ButtonLink to="/student/internship">Track your application</ButtonLink>
+                <ButtonLink to="/student/internship">{autoApproved ? 'Open internship dashboard' : 'Track your application'}</ButtonLink>
                 <ButtonLink to="/courses" variant="outline">Keep learning</ButtonLink>
               </div>
             </div>
           ) : (
             <>
               <h1 className="text-2xl font-bold">Apply for Internship</h1>
-              <p className="mt-1 text-sm text-muted">Fill in your details to apply for the free <b className="text-ink">{program.title}</b> ({program.track}), {formatDate(program.startDate)} – {formatDate(program.endDate)}.</p>
+              <p className="mt-1 text-sm text-muted">Fill in your details to apply for <b className="text-ink">{program.title}</b> ({program.track}), {formatDate(program.startDate)} – {formatDate(program.endDate)}.</p>
               {blocked ? (
                 <div className="mt-6 space-y-4">
                   <Alert tone="warning" title="You can't apply right now">{blocked}</Alert>
+                  {!viewer?.access?.entitled && (
+                    <div className="space-y-3">
+                      {viewer?.access?.payment?.required ? (
+                        <CertificatePaymentPanel
+                          certificateType="internship"
+                          certificateId={program.id}
+                          payment={viewer.access.payment}
+                          receiptEndpoint={`/student/internships/${program.id}/access/payment-receipt`}
+                          heading="Purchase this internship pass"
+                          paymentLabel="standalone internship access fee"
+                          onSubmitted={reload}
+                        />
+                      ) : (
+                        <Alert tone="info">This program has no access fee. Refresh the page to continue.</Alert>
+                      )}
+                      <ButtonLink to="/student/subscription" variant="outline">View subscription plans</ButtonLink>
+                    </div>
+                  )}
                   {viewer?.application && <p className="flex items-center gap-2 text-sm">Current application: <StatusBadge status={viewer.application.status} /></p>}
                   <div className="flex gap-3">
                     <ButtonLink to="/student/internship">Go to my internship</ButtonLink>
@@ -112,7 +139,7 @@ export default function InternshipApplyPage() {
                   <Textarea label="Why do you want to join?" required className="sm:col-span-2" rows={5} placeholder="Tell us about your motivation and what you hope to achieve…" error={errors.motivation?.message} {...register('motivation')} />
                   <Input label="Portfolio or GitHub link" className="sm:col-span-2" type="url" placeholder="https://" error={errors.portfolioUrl?.message} {...register('portfolioUrl')} />
                   <div className="sm:col-span-2">
-                    <Checkbox label={`I understand this is a free 3-month program with tasks every working day, and that a certificate requires completion and a final score of at least ${program.certificateThreshold}%.`} {...register('agree')} />
+                    <Checkbox label={`I understand the internship requirements. A certificate requires completion and a final score of at least ${program.certificateThreshold}%. ${program.certificateFee > 0 ? `The certificate fee is PKR ${Number(program.certificateFee).toLocaleString()} unless included by my active subscription or an eligible live-course voucher.` : ''}`} {...register('agree')} />
                     {errors.agree && <p className="mt-1 text-xs text-danger" role="alert">{errors.agree.message}</p>}
                   </div>
                   <Button type="submit" size="lg" className="sm:col-span-2" loading={isSubmitting}>Submit Application</Button>

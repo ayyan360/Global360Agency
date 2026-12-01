@@ -56,6 +56,7 @@ function ProgramForm({ program, onSaved }) {
       workingDays: (p?.workingDays || [1, 2, 3, 4, 5]).map(String),
       certificateThreshold: p?.certificateThreshold ?? 70,
       certificateFee: p?.certificateFee ?? 0,
+      accessFee: p?.accessFee ?? 0,
       minCompletionPercent: p?.completionRules?.minCompletionPercent ?? 80,
       releaseTime: p?.scheduleConfig?.releaseTime || '09:00',
       dueTime: p?.scheduleConfig?.dueTime || '23:59',
@@ -96,6 +97,7 @@ function ProgramForm({ program, onSaved }) {
       workingDays: v.workingDays.map(Number).sort(),
       certificateThreshold: Number(v.certificateThreshold),
       certificateFee: Number(v.certificateFee),
+      accessFee: Number(v.accessFee),
       completionRules: { minCompletionPercent: Number(v.minCompletionPercent), requireAllAssessmentsResolved: true },
       scheduleConfig: { releaseTime: v.releaseTime, dueTime: v.dueTime, dueOffsetDays: Number(v.dueOffsetDays), lateSubmissionPolicy: v.lateSubmissionPolicy, revisionGraceDays: Number(v.revisionGraceDays), allowEarlyAccess: Boolean(v.allowEarlyAccess) },
       submissionConfig: { allowedFileTypes: v.allowedFileTypes, maxFileSizeMB: Number(v.maxFileSizeMB), maxFiles: Number(v.maxFiles), maxVersions: Number(v.maxVersions), allowResubmitBeforeReview: Boolean(v.allowResubmitBeforeReview) },
@@ -193,7 +195,8 @@ function ProgramForm({ program, onSaved }) {
         <SectionHeader title="Assessment & certificate rules" description="These values are the single source of truth for dashboards, scoring and certificate issuance." />
         <div className="grid gap-4 md:grid-cols-3">
           <Input label="Certificate threshold (%)" type="number" min={0} max={100} step="0.01" error={errors.certificateThreshold?.message} {...register('certificateThreshold')} />
-          <Input label="Certificate fee (PKR)" type="number" min={0} step={1} hint="Set to 0 for a free certificate." error={errors.certificateFee?.message} {...register('certificateFee')} />
+          <Input label="Standalone internship access fee (PKR)" type="number" min={0} step={1} hint="Set to 0 for free applications without a subscription. Standard and Premium members are included." error={errors.accessFee?.message} {...register('accessFee')} />
+          <Input label="Certificate fee (PKR)" type="number" min={0} step={1} hint="Set to 0 for a free certificate. Standard and Premium subscriptions include certificates issued during the active term." error={errors.certificateFee?.message} {...register('certificateFee')} />
           <Input label="Minimum completion (%)" type="number" min={0} max={100} hint="Share of required tasks that must be approved." {...register('minCompletionPercent')} />
           <div className="rounded-xl bg-primary-50 p-3 text-xs leading-5 text-muted">Final score = marks awarded ÷ marks available on required tasks × 100. Unsubmitted required tasks count as zero; optional tasks are excluded.</div>
           <fieldset className="md:col-span-2">

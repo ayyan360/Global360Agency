@@ -39,7 +39,9 @@ export function CourseCard({ course }) {
         </p>
         <div className="mt-auto flex items-center justify-between pt-4">
           <Rating rating={course.rating} count={course.reviewCount} />
-          {course.isFree && <span className="text-sm font-bold text-primary">Free</span>}
+          <span className="text-right text-xs font-semibold text-primary">
+            {`Video: subscription${course.videoCourseFee > 0 ? ` / PKR ${Number(course.videoCourseFee).toLocaleString()}` : ''} · Live: Premium${course.liveCourseFee > 0 ? ` / PKR ${Number(course.liveCourseFee).toLocaleString()}` : ''}`}
+          </span>
         </div>
       </div>
     </article>

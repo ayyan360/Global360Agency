@@ -56,7 +56,7 @@ export default function CoursesPage() {
         <div className="container-page flex items-center justify-between gap-6 py-10">
           <div>
             <h1 className="text-3xl font-bold sm:text-4xl">Our Courses</h1>
-            <p className="mt-2 max-w-xl text-muted">Explore our range of free courses and start learning today. Enrol in any course and track your progress lesson by lesson.</p>
+            <p className="mt-2 max-w-xl text-muted">Choose self-paced video lessons or learn live with an experienced tutor. Subscriptions are optional; any standalone fees are shown before you enroll.</p>
           </div>
           <GraduationIllustration className="hidden w-48 shrink-0 sm:block" />
         </div>

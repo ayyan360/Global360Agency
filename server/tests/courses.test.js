@@ -1,8 +1,8 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { app, resetDatabase, createUser, agentFor, createCourse, closeDb } from './helpers.js';
-import { LessonProgress, CourseEnrollment, CourseCertificate } from '../src/models/index.js';
+import { app, resetDatabase, createUser, agentFor, createCourse, closeDb, PNG_BYTES } from './helpers.js';
+import { LessonProgress, CourseEnrollment, CourseCertificate, CourseCompletionVoucher } from '../src/models/index.js';
 
 describe('Courses and learning', () => {
   let web;
@@ -44,14 +44,62 @@ describe('Courses and learning', () => {
   });
 
   it('enrolls a student once and rejects duplicate enrollment', async () => {
-    const student = await createUser('student');
+    const student = await createUser('student', { withSubscription: false });
     const a = await agentFor(student);
-    const first = await a.post(`/api/courses/${web.course.id}/enroll`);
+    const first = await a.post(`/api/courses/${web.course.id}/enroll`).send({ learningMode: 'live' });
     assert.equal(first.status, 201);
-    const second = await a.post(`/api/courses/${web.course.id}/enroll`);
+    assert.equal(first.body.data.paymentStatus, 'not_required');
+    const second = await a.post(`/api/courses/${web.course.id}/enroll`).send({ learningMode: 'live' });
     assert.equal(second.status, 409);
     assert.equal(await CourseEnrollment.count({ where: { userId: student.id, courseId: web.course.id } }), 1);
     assert.equal((await a.post(`/api/courses/${draft.course.id}/enroll`)).status, 404, 'cannot enroll in drafts');
+  });
+
+  it('keeps live course access and meeting links locked until admin payment approval, then issues a voucher on completion', async () => {
+    const { course, lessons } = await createCourse({ lessons: 1, preview: 0 });
+    await course.update({ liveCourseFee: 2500 });
+    const learner = await createUser('student');
+    const learnerAgent = await agentFor(learner);
+    const admin = await agentFor(await createUser('admin'));
+    const startsAt = new Date(Date.now() + 86400000).toISOString();
+    const session = await admin.post(`/api/admin/courses/${course.id}/live-sessions`).send({
+      title: 'Tutor session 1',
+      startsAt,
+      durationMinutes: 60,
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+    });
+    assert.equal(session.status, 201);
+
+    const enrolled = await learnerAgent.post(`/api/courses/${course.id}/enroll`).send({ learningMode: 'live' });
+    assert.equal(enrolled.status, 201);
+    assert.equal(enrolled.body.data.paymentStatus, 'pending');
+    assert.equal((await learnerAgent.get(`/api/lessons/${lessons[0].id}`)).status, 403);
+    let item = (await learnerAgent.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);
+    assert.equal(item.liveCoursePayment.required, true);
+    assert.equal(item.liveSessions.length, 0, 'meeting links stay private until payment approval');
+
+    const receipt = await learnerAgent
+      .post(`/api/student/course-enrollments/${enrolled.body.data.enrollmentId}/payment-receipt`)
+      .attach('receipt', PNG_BYTES, { filename: 'course-receipt.png', contentType: 'image/png' });
+    assert.equal(receipt.status, 201);
+    const pending = await admin.get('/api/admin/certificate-payments?paymentPurpose=course_enrollment&status=pending');
+    assert.equal(pending.status, 200);
+    assert.equal(pending.body.data[0].certificate.title, course.title);
+    assert.equal((await admin.post(`/api/admin/certificate-payments/${receipt.body.data.id}/review`).send({ decision: 'approve' })).status, 200);
+
+    item = (await learnerAgent.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);
+    assert.equal(item.paymentStatus, 'approved');
+    assert.equal(item.liveSessions[0].meetingUrl, 'https://meet.google.com/abc-defg-hij');
+    assert.equal((await admin.post(`/api/admin/courses/${course.id}/enrollments/${enrolled.body.data.enrollmentId}/complete`)).status, 200);
+    const completed = (await learnerAgent.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);
+    assert.equal(completed.status, 'completed');
+    assert.match(completed.completionVoucher.code, /^G360-[A-F0-9]{16}$/);
+    assert.equal(await CourseCompletionVoucher.count({ where: { courseEnrollmentId: enrolled.body.data.enrollmentId } }), 1);
+    const notifications = (await learnerAgent.get('/api/notifications')).body.data;
+    const completionNotifications = notifications.filter((notification) => notification.type === 'live_course_completed');
+    assert.equal(completionNotifications.length, 1);
+    assert.equal(completionNotifications[0].link, '/student/courses');
+    assert.ok(completionNotifications[0].message.includes(completed.completionVoucher.code));
   });
 
   it('enforces lesson access: previews are public, other lessons need enrollment', async () => {

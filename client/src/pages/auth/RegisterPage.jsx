@@ -47,7 +47,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthShell title="Start learning today" subtitle="Create a free account to enrol in courses, track your progress and apply for the free internship.">
+    <AuthShell title="Start learning today" subtitle="Create a free account, then choose a six-month plan or standalone course and internship access.">
       <h1 className="text-2xl font-bold">Create your free account</h1>
       <p className="mt-1 text-sm text-muted">It only takes a minute. No payment details required.</p>
       <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>

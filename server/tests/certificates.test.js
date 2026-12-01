@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { app, resetDatabase, createUser, agentFor, createProgram, createTask, enroll, addAssessed, closeDb, isoDay } from './helpers.js';
 import { InternshipCertificate, InternshipEnrollment, AuditLog } from '../src/models/index.js';
-import { evaluateEnrollment } from '../src/services/internship/certificateService.js';
+import { evaluateEndedEnrollments, evaluateEnrollment } from '../src/services/internship/certificateService.js';
 
 /** An ended program with N required tasks of 10 marks each. */
 async function endedProgramWithTasks(n = 5, overrides = {}) {
@@ -54,6 +54,20 @@ describe('Certificate eligibility, issuance and verification', () => {
     const { results, issued } = await evaluateEnrollment(enrollment.id);
     assert.equal(results.outcome, 'qualified');
     assert.equal(issued, true);
+  });
+
+  it('automatically issues a subscription-covered certificate without payment approval', async () => {
+    const { program, tasks } = await endedProgramWithTasks(1, { certificateFee: 1200 });
+    const { user, enrollment } = await participantWithMarks(program, tasks, [10], reviewer);
+
+    const summary = await evaluateEndedEnrollments({ programId: program.id });
+    assert.equal(summary.qualified, 1);
+    const certificate = await InternshipCertificate.findOne({ where: { enrollmentId: enrollment.id } });
+    assert.ok(certificate);
+    assert.equal(certificate.feeWaived, true);
+
+    const learner = await agentFor(user);
+    assert.equal((await learner.get('/api/student/internship/certificate/download')).status, 200);
   });
 
   it('marks participants below 70% as Completed — Not Qualified without a certificate', async () => {
@@ -137,6 +151,31 @@ describe('Certificate eligibility, issuance and verification', () => {
     assert.equal((await request(app).get('/api/student/internship/certificate/download')).status, 401);
     const cert = await InternshipCertificate.findOne({ where: { enrollmentId: enrollment.id } });
     assert.equal((await stranger.get(`/api/admin/internship-certificates/${cert.id}/download`)).status, 403);
+  });
+
+  it('lists every internship certificate and allows downloading each owned certificate', async () => {
+    const first = await endedProgramWithTasks(1);
+    const { user, enrollment: firstEnrollment } = await participantWithMarks(first.program, first.tasks, [10], reviewer);
+    await evaluateEnrollment(firstEnrollment.id);
+
+    const second = await endedProgramWithTasks(1);
+    const secondEnrollment = await enroll(user, second.program);
+    await addAssessed(second.tasks[0], secondEnrollment, reviewer, { marks: 10 });
+    await evaluateEnrollment(secondEnrollment.id);
+
+    const learner = await agentFor(user);
+    const response = await learner.get('/api/student/internship/certificate');
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.certificates.length, 2);
+    assert.deepEqual(
+      response.body.data.certificates.map((certificate) => certificate.programTitle).sort(),
+      [first.program.title, second.program.title].sort()
+    );
+
+    const oldCertificate = response.body.data.certificates.find((certificate) => certificate.enrollmentId === firstEnrollment.id);
+    assert.equal((await learner.get(`/api/student/internship/certificates/${oldCertificate.enrollmentId}/download`)).status, 200);
+    const stranger = await agentFor(await createUser('student'));
+    assert.equal((await stranger.get(`/api/student/internship/certificates/${oldCertificate.enrollmentId}/download`)).status, 403);
   });
 
   it('public verification exposes only approved fields', async () => {

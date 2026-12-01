@@ -59,6 +59,7 @@ export default function CourseDetailPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('overview');
   const [busy, setBusy] = useState(false);
+  const [enrollOpen, setEnrollOpen] = useState(false);
   useDocumentTitle(course?.title || 'Course');
 
   if (error?.status === 404) return <NotFoundPage />;
@@ -66,18 +67,47 @@ export default function CourseDetailPage() {
   if (loading || !course) return <PageLoader />;
 
   const v = course.viewer;
+  const enrollment = v.enrollment;
+  const learningMode = enrollment?.learningMode;
+  const paymentStatus = enrollment?.paymentStatus;
+  const accessActive = enrollment?.accessActive;
   const lessons = course.modules.flatMap((m) => m.lessons);
   const firstPreview = lessons.find((l) => l.isPreview);
+  const videoSubscriptionAccess = Boolean(v.videoSubscriptionAccess);
+  const liveSubscriptionAccess = Boolean(v.liveSubscriptionAccess);
+  const videoCourseFee = Number(course.videoCourseFee);
+  const liveCourseFee = Number(course.liveCourseFee);
+  const certificateFee = Number(course.certificateFee);
+  const videoAccessLabel = videoSubscriptionAccess
+    ? 'Included'
+    : videoCourseFee > 0 ? `PKR ${videoCourseFee.toLocaleString()}` : 'Free';
+  const liveAccessLabel = liveSubscriptionAccess
+    ? 'Included'
+    : liveCourseFee > 0 ? `PKR ${liveCourseFee.toLocaleString()}` : 'Free';
+  const certificateFeeLabel = !videoSubscriptionAccess && certificateFee > 0
+    ? ` · Certificate PKR ${certificateFee.toLocaleString()}`
+    : '';
 
-  const enroll = async () => {
+  const enroll = async (learningMode) => {
     if (!user) return navigate(`/login?next=${encodeURIComponent(`/courses/${slug}`)}`);
     setBusy(true);
     try {
-      await api.post(`/courses/${course.id}/enroll`);
-      toast.success('You are enrolled. Happy learning!');
-      const first = lessons[0];
-      if (first) navigate(`/learn/${course.slug}/${first.id}`);
-      else reload();
+      const response = await api.post(`/courses/${course.id}/enroll`, { learningMode });
+      setEnrollOpen(false);
+      if (response.data.data.paymentStatus === 'pending') {
+        toast.success('Submit your payment receipt from My Courses. Access unlocks after admin approval.');
+        navigate('/student/courses');
+        return;
+      }
+      if (learningMode === 'live') {
+        toast.success('Live learning selected. Your schedule is available in My Courses.');
+        navigate('/student/courses');
+      } else {
+        toast.success('You are enrolled in video lessons. Happy learning!');
+        const first = lessons[0];
+        if (first) navigate(`/learn/${course.slug}/${first.id}`);
+        else reload();
+      }
     } catch (err) {
       if (err.code === 'ALREADY_ENROLLED') reload();
       else toast.error(err.message);
@@ -98,7 +128,7 @@ export default function CourseDetailPage() {
   };
 
   const lessonLink = (l) => `/learn/${course.slug}/${l.id}`;
-  const canOpen = (l) => l.isPreview || v.isEnrolled || v.canManage;
+  const canOpen = (l) => (l.isPreview && (!v.isEnrolled || learningMode === 'video')) || (v.isEnrolled && learningMode === 'video' && accessActive) || v.canManage;
 
   return (
     <>
@@ -120,7 +150,7 @@ export default function CourseDetailPage() {
               </div>
               {course.instructor && <p className="mt-3 text-sm text-muted">Instructor: <span className="font-medium text-ink">{course.instructor.name}</span></p>}
 
-              {v.isEnrolled && (
+              {v.isEnrolled && learningMode === 'video' && (
                 <div className="mt-5 max-w-md">
                   <div className="mb-1.5 flex justify-between text-xs text-muted"><span>Your progress</span><span className="font-semibold text-ink">{v.progress}%</span></div>
                   <ProgressBar value={v.progress} label="Course progress" />
@@ -128,11 +158,20 @@ export default function CourseDetailPage() {
                 </div>
               )}
               <div className="mt-6 flex flex-wrap gap-3">
-                {v.isEnrolled ? (
-                  v.nextLessonId ? <ButtonLink to={`/learn/${course.slug}/${v.nextLessonId}`} size="lg" icon={PlayCircle}>{v.progress > 0 ? 'Continue Learning' : 'Start Learning'}</ButtonLink> : <Button size="lg" disabled>No lessons yet</Button>
+                {v.isEnrolled && paymentStatus === 'pending' && !accessActive ? (
+                  <ButtonLink to="/student/courses" size="lg">View payment status</ButtonLink>
+                ) : v.isEnrolled && !accessActive ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="lg" onClick={() => setEnrollOpen(true)}>{paymentStatus === 'pending' ? 'Payment under review' : 'Restore course access'}</Button>
+                    <ButtonLink to="/student/subscription" size="lg" variant="outline">View subscriptions</ButtonLink>
+                  </div>
+                ) : v.isEnrolled ? (
+                  learningMode === 'live'
+                    ? <ButtonLink to="/student/courses" size="lg" icon={PlayCircle}>View live schedule</ButtonLink>
+                    : v.nextLessonId ? <ButtonLink to={`/learn/${course.slug}/${v.nextLessonId}`} size="lg" icon={PlayCircle}>{v.progress > 0 ? 'Continue Learning' : 'Start Learning'}</ButtonLink> : <Button size="lg" disabled>No lessons yet</Button>
                 ) : (
-                  <Button size="lg" icon={PlayCircle} onClick={enroll} loading={busy}>
-                    {user ? 'Enroll for Free' : 'Log in to Enroll'}
+                  <Button size="lg" icon={PlayCircle} onClick={() => setEnrollOpen(true)}>
+                    {user ? 'Choose how to learn' : 'Log in to Enroll'}
                   </Button>
                 )}
                 <Button size="lg" variant="secondary" icon={Heart} onClick={toggleWishlist} aria-pressed={v.inWishlist}>
@@ -270,12 +309,14 @@ export default function CourseDetailPage() {
               {course.durationSeconds > 0 && <li className="flex items-center gap-2.5"><Clock className="size-4 text-primary" aria-hidden="true" /> {formatDuration(course.durationSeconds)} of content</li>}
               <li className="flex items-center gap-2.5"><Globe className="size-4 text-primary" aria-hidden="true" /> Taught in {course.language}</li>
               <li className="flex items-center gap-2.5"><BarChart3 className="size-4 text-primary" aria-hidden="true" /> Progress tracking</li>
-              <li className="flex items-center gap-2.5"><Award className="size-4 text-primary" aria-hidden="true" /> Free to enrol</li>
+              <li className="flex items-center gap-2.5"><PlayCircle className="size-4 text-primary" aria-hidden="true" /> Video lessons · {videoAccessLabel}</li>
+              <li className="flex items-center gap-2.5"><Globe className="size-4 text-primary" aria-hidden="true" /> Live tutor · {liveAccessLabel}</li>
+              {!videoSubscriptionAccess && certificateFee > 0 && <li className="flex items-center gap-2.5"><Award className="size-4 text-primary" aria-hidden="true" /> Course certificate · PKR {certificateFee.toLocaleString()}</li>}
             </ul>
           </div>
           <div className="rounded-[var(--radius-card)] bg-primary p-5 text-white">
             <p className="font-semibold">Ready for real experience?</p>
-            <p className="mt-1 text-sm text-primary-100">Apply your skills in our free three-month internship.</p>
+            <p className="mt-1 text-sm text-primary-100">Apply your skills in a three-month internship. Subscriptions are optional, and some programs are free.</p>
             <ButtonLink to="/internship" variant="white" size="sm" className="mt-4">Explore the internship</ButtonLink>
           </div>
         </aside>
@@ -288,6 +329,35 @@ export default function CourseDetailPage() {
             {course.related.map((c) => <CourseCard key={c.id} course={c} />)}
           </div>
         </section>
+      )}
+      {enrollOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/50 p-4" role="dialog" aria-modal="true" aria-labelledby="enrollment-choice-title">
+          <div className="card w-full max-w-2xl p-6 sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="enrollment-choice-title" className="text-xl font-bold">Choose how you want to learn</h2>
+                <p className="mt-1 text-sm text-muted">Pick the learning experience that works best for you.</p>
+              </div>
+              <button type="button" onClick={() => setEnrollOpen(false)} className="rounded-lg px-2 py-1 text-muted hover:bg-primary-50" aria-label="Close">✕</button>
+            </div>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <button type="button" onClick={() => enroll('video')} disabled={busy} className="rounded-xl border border-line p-5 text-left transition hover:border-primary hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50">
+                <PlayCircle className="size-7 text-primary" aria-hidden="true" />
+                <span className="mt-3 block font-semibold">Learn with video lessons</span>
+                <span className="mt-1 block text-sm text-muted">Self-paced recorded lessons.</span>
+                <span className="mt-3 block text-sm font-bold text-primary">{videoAccessLabel}{certificateFeeLabel}</span>
+              </button>
+              <button type="button" onClick={() => enroll('live')} disabled={busy} className="rounded-xl border border-line p-5 text-left transition hover:border-primary hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50">
+                <Globe className="size-7 text-primary" aria-hidden="true" />
+                <span className="mt-3 block font-semibold">Learn live with an experienced tutor</span>
+                <span className="mt-1 block text-sm text-muted">Scheduled classes with an experienced tutor.</span>
+                <span className="mt-3 block text-sm font-bold text-primary">{liveAccessLabel}{certificateFeeLabel}</span>
+                <span className="mt-1 block text-xs text-muted">Complete the course to earn a voucher for an eligible internship certificate.</span>
+              </button>
+            </div>
+            {!user && <p className="mt-4 text-xs text-muted">You’ll be asked to sign in before enrolling.</p>}
+          </div>
+        </div>
       )}
     </>
   );

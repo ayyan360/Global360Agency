@@ -43,6 +43,7 @@ The page shows **course completion**.
     expect(getAssistantPageContext('/courses/intro-html')).toBe('course_details');
     expect(getAssistantPageContext('/learn/intro-html/lesson-123')).toBe('lesson_player');
     expect(getAssistantPageContext('/admin/certificates')).toBe('admin_certificates');
+    expect(getAssistantPageContext('/admin/payments')).toBe('admin_payments');
     expect(getAssistantPageContext('/student/internship/tasks/task-123')).toBe('internship_tasks');
     expect(getAssistantPageContext('/unrecognized/path')).toBe('other');
   });

@@ -31,7 +31,7 @@ export default function MyCoursesPage() {
 
   return (
     <div>
-      <PageHeader title="My Courses" description="All the courses you're enrolled in, with your progress." actions={<ButtonLink to="/courses" variant="outline">Browse courses</ButtonLink>} />
+      <PageHeader title="My Courses" description="Track video-course progress and join live tutor sessions included with Premium or unlocked after standalone payment approval." actions={<ButtonLink to="/courses" variant="outline">Browse courses</ButtonLink>} />
       <Tabs
         value={tab}
         onChange={setTab}
@@ -55,10 +55,10 @@ export default function MyCoursesPage() {
         <CardSkeleton count={3} />
       ) : filtered.length ? (
         <Card className="py-2">
-          <ul className="divide-y divide-line">{filtered.map((c) => <CourseProgressRow key={c.enrollmentId} item={c} showMeta onDownloadCertificate={downloadCertificate} downloadingCertificate={downloadingCourseId === c.course.id} />)}</ul>
+          <ul className="divide-y divide-line">{filtered.map((c) => <CourseProgressRow key={c.enrollmentId} item={c} showMeta onRefresh={reload} onDownloadCertificate={downloadCertificate} downloadingCertificate={downloadingCourseId === c.course.id} />)}</ul>
         </Card>
       ) : (
-        <EmptyState icon={BookOpen} title={tab === 'all' ? 'No enrolled courses yet' : 'Nothing in this list'} description={tab === 'all' ? 'Enrol in a free course to start learning.' : 'Courses will appear here as you progress.'} action={tab === 'all' && <ButtonLink to="/courses">Browse courses</ButtonLink>} />
+        <EmptyState icon={BookOpen} title={tab === 'all' ? 'No enrolled courses yet' : 'Nothing in this list'} description={tab === 'all' ? 'Choose video lessons or live tutor-led classes when you enroll in a course.' : 'Courses will appear here as you progress.'} action={tab === 'all' && <ButtonLink to="/courses">Browse courses</ButtonLink>} />
       )}
     </div>
   );

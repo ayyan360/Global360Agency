@@ -6,7 +6,7 @@ import { TeamIllustration } from '../../components/common/Illustrations.jsx';
 
 const VALUES = [
   { icon: Award, title: 'Quality', text: 'Practical, well-structured content and fair, consistent assessment.' },
-  { icon: Accessibility, title: 'Accessibility', text: 'Learning should be free and usable by everyone, on any device.' },
+  { icon: Accessibility, title: 'Accessibility', text: 'Learning should be flexible, clear and usable by everyone, on any device.' },
   { icon: Sprout, title: 'Growth', text: 'We support steady progress through practice, feedback and reflection.' },
   { icon: HandHeart, title: 'Integrity', text: 'Certificates reflect real, assessed work — never just attendance.' },
 ];
@@ -22,7 +22,7 @@ export default function AboutPage() {
             <p className="eyebrow">About Global360</p>
             <h1 className="mt-3 text-4xl font-bold leading-tight">Practical learning, open to everyone</h1>
             <p className="mt-4 text-muted leading-7">
-              Global360 is an online learning platform that combines free, structured courses with a free three-month internship program. Learners build a foundation through lessons, then prove their skills through real tasks reviewed by mentors.
+              Global360 offers six-month subscriptions for self-paced video courses, live tutor-led learning, and practical internships. Learners can also purchase standalone course or internship access where available. Build a foundation through lessons, then prove your skills through real tasks reviewed by mentors.
             </p>
           </div>
           <TeamIllustration className="mx-auto w-full max-w-md" />

@@ -22,7 +22,7 @@ export async function csrf(req, res) {
 export async function register(req, res) {
   const user = await auth.registerUser(req.valid.body);
   const csrfToken = await startSession(req, res, user);
-  await notify({ userId: user.id, type: 'welcome', title: 'Welcome to Global360', message: 'Your account is ready. Explore courses or apply for a free internship.', link: '/courses' });
+  await notify({ userId: user.id, type: 'welcome', title: 'Welcome to Global360', message: 'Your account is ready. Explore video courses or live tutor-led classes, and apply for an internship with no participation fee.', link: '/courses' });
   created(res, { user: auth.serializeUser(user), csrfToken });
 }
 

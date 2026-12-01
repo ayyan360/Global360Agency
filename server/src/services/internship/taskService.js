@@ -12,6 +12,7 @@ import { toLimitOffset, pageMeta, likeTerm } from '../../utils/pagination.js';
 import { audit } from '../auditService.js';
 import { notify } from '../notificationService.js';
 import { programPolicy } from './policy.js';
+import { hasInternshipAccess } from '../subscriptionService.js';
 import {
   programDays,
   computeTaskTimes,
@@ -277,7 +278,7 @@ export async function generateTasksFromPlan(admin, programId, plan, { publish = 
 // ---------------- Participant ----------------
 
 /** The participant's current enrollment (most recent), lazily moving approved → in_progress at the start date. */
-export async function getParticipantEnrollment(user, { required = true } = {}) {
+export async function getParticipantEnrollment(user, { required = true, checkAccess = true } = {}) {
   const enrollment = await InternshipEnrollment.findOne({
     where: { userId: user.id },
     include: [{ model: InternshipProgram, as: 'program' }],
@@ -286,6 +287,9 @@ export async function getParticipantEnrollment(user, { required = true } = {}) {
   if (!enrollment) {
     if (required) throw notFound('You are not enrolled in an internship yet.');
     return null;
+  }
+  if (checkAccess && !(await hasInternshipAccess(user.id, enrollment.programId))) {
+    throw forbidden('Your internship access has expired. Renew a Standard or Premium subscription, or purchase a standalone pass to continue.');
   }
   if (enrollment.status === 'approved' && hasProgramStarted(enrollment.program)) {
     await enrollment.update({ status: 'in_progress' });

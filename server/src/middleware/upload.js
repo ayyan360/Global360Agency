@@ -25,3 +25,14 @@ export const taskPdfUpload = multer({
     parts: 1,
   },
 }).single('file');
+
+export const courseOutlineImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+    files: 1,
+    fields: 1,
+    fieldSize: 512,
+    parts: 2,
+  },
+}).single('file');

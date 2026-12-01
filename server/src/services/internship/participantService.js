@@ -17,9 +17,11 @@ import { currentWeekNumber, totalWeeks } from './scheduleService.js';
 import { loadEnrollmentResults } from './scoringService.js';
 import { getParticipantEnrollment, upcomingDeadlines, todaysTasks } from './taskService.js';
 import { recentFeedback } from './reviewService.js';
-import { listMyApplications } from './applicationService.js';
+import { autoApproveSubscriberApplications, listMyApplications } from './applicationService.js';
 import { evaluateEnrollment } from './certificateService.js';
 import { certificatePaymentSummary } from '../certificatePaymentService.js';
+import { availableCourseVouchers, voucherRedemptionForCertificate } from '../courseVoucherService.js';
+import { getInternshipAccessSummary, hasInternshipAccess } from '../subscriptionService.js';
 
 function enrollmentSummary(enrollment) {
   const p = enrollment.program;
@@ -49,9 +51,18 @@ function enrollmentSummary(enrollment) {
 }
 
 export async function participantDashboard(user) {
-  const enrollment = await getParticipantEnrollment(user, { required: false });
+  await autoApproveSubscriberApplications(user);
+  const enrollment = await getParticipantEnrollment(user, { required: false, checkAccess: false });
   const applications = await listMyApplications(user);
   if (!enrollment) return { enrollment: null, applications };
+  if (!(await hasInternshipAccess(user.id, enrollment.programId))) {
+    return {
+      enrollment: enrollmentSummary(enrollment),
+      applications,
+      accessLocked: true,
+      access: await getInternshipAccessSummary(user.id, enrollment.programId),
+    };
+  }
   const { results } = await loadEnrollmentResults(enrollment, { program: enrollment.program });
   const certificate = await InternshipCertificate.findOne({ where: { enrollmentId: enrollment.id } });
   return {
@@ -111,38 +122,73 @@ export async function participantProgress(user) {
 }
 
 export async function participantCertificate(user) {
-  const enrollment = await getParticipantEnrollment(user);
+  const enrollment = await getParticipantEnrollment(user, { checkAccess: false });
   const { results } = await loadEnrollmentResults(enrollment, { program: enrollment.program });
-  const certificate = await InternshipCertificate.findOne({ where: { enrollmentId: enrollment.id } });
-  const certificatePayment = certificate
-    ? await certificatePaymentSummary({
-        certificateType: 'internship',
-        certificate,
-        userId: user.id,
-        fee: enrollment.program.certificateFee,
-      })
-    : null;
+  const certificateRows = await InternshipCertificate.findAll({
+    include: [{
+      model: InternshipEnrollment,
+      as: 'enrollment',
+      where: { userId: user.id },
+      attributes: ['id'],
+      required: true,
+      include: [{ model: InternshipProgram, as: 'program', attributes: ['certificateFee'] }],
+    }],
+    order: [['issuedAt', 'DESC']],
+  });
+  const certificates = await Promise.all(certificateRows.map(async (item) => {
+    const voucherRedemption = await voucherRedemptionForCertificate(item.id, user.id);
+    const certificatePayment = voucherRedemption
+      ? {
+          required: false,
+          amount: 0,
+          currency: 'PKR',
+          status: 'voucher_applied',
+          reviewNote: null,
+          submittedAt: null,
+          instructions: null,
+        }
+      : await certificatePaymentSummary({
+          certificateType: 'internship',
+          certificate: item,
+          userId: user.id,
+          fee: item.feeWaived ? 0 : item.enrollment.program.certificateFee,
+        });
+    return {
+      id: item.id,
+      enrollmentId: item.enrollment.id,
+      certificateNumber: item.certificateNumber,
+      recipientName: item.recipientName,
+      programTitle: item.programTitle,
+      track: item.track,
+      startDate: item.startDate,
+      endDate: item.endDate,
+      completionDate: item.completionDate,
+      finalScore: item.finalScore,
+      feeWaived: item.feeWaived,
+      issuedAt: item.issuedAt,
+      status: item.status,
+      revokedAt: item.revokedAt,
+      verificationPath: `/verify-certificate/${item.certificateNumber}`,
+      certificatePayment,
+      voucherApplied: Boolean(voucherRedemption),
+    };
+  }));
+  const certificate = certificates.find((item) => item.enrollmentId === enrollment.id) || null;
+  const certificatePayment = certificate?.certificatePayment || null;
+  const voucherApplied = Boolean(certificate?.voucherApplied);
+  const availableVouchers = await availableCourseVouchers(user.id);
   return {
     enrollment: enrollmentSummary(enrollment),
     results: stripTasks(results),
-    certificate: certificate
-      ? {
-          id: certificate.id,
-          certificateNumber: certificate.certificateNumber,
-          recipientName: certificate.recipientName,
-          programTitle: certificate.programTitle,
-          track: certificate.track,
-          startDate: certificate.startDate,
-          endDate: certificate.endDate,
-          completionDate: certificate.completionDate,
-          finalScore: certificate.finalScore,
-          issuedAt: certificate.issuedAt,
-          status: certificate.status,
-          revokedAt: certificate.revokedAt,
-          verificationPath: `/verify-certificate/${certificate.certificateNumber}`,
-        }
-      : null,
+    certificate,
+    certificates,
     certificatePayment,
+    voucherApplied,
+    availableVouchers: availableVouchers.map((voucher) => ({
+      code: voucher.code,
+      courseTitle: voucher.courseEnrollment.course.title,
+      createdAt: voucher.createdAt,
+    })),
   };
 }
 

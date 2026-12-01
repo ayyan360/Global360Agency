@@ -11,16 +11,16 @@ import { Link } from 'react-router-dom';
 const BENEFITS = [
   { icon: GraduationCap, title: 'Expert-Led Courses', text: 'Structured, practical lessons' },
   { icon: Clock, title: 'Flexible Learning', text: 'Study at your own pace' },
-  { icon: Briefcase, title: 'Free Internship', text: 'Gain real work experience' },
+  { icon: Briefcase, title: 'Internships', text: 'Included with Standard and Premium plans' },
   { icon: Award, title: 'Certificate', text: 'Earned through assessed work' },
-  { icon: InfinityIcon, title: 'Free Access', text: 'All courses are free to enrol' },
+  { icon: InfinityIcon, title: 'Flexible Learning', text: 'Free access, standalone fees, or optional plans' },
 ];
 
 const WHY = [
   { icon: Laptop, title: 'Learn by doing', text: 'Every course and internship task is designed around practical work you can show.' },
   { icon: MessagesSquare, title: 'Real feedback', text: 'Internship submissions are reviewed by mentors who give actionable feedback.' },
   { icon: Rocket, title: 'Portfolio-ready', text: 'Finish with projects and a verifiable certificate to share with employers.' },
-  { icon: Users, title: 'Open to everyone', text: 'Courses and internships are free — no fees, just your effort and consistency.' },
+  { icon: Users, title: 'Choose your path', text: 'Learn with self-paced videos or join paid tutor-led classes. Course and certificate fees are shown up front.' },
 ];
 
 export default function HomePage() {
@@ -41,7 +41,7 @@ export default function HomePage() {
               With The <span className="text-primary">Right Skills</span>
             </h1>
             <p className="mt-5 max-w-lg text-base leading-7 text-muted">
-              Explore free, practical courses, track your progress as you learn, and join a free three-month internship to gain real experience and earn a verifiable certificate.
+              Explore practical courses your way: learn with self-paced video lessons or join live classes with experienced tutors. Build real experience through our internship and work toward a verifiable certificate.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <ButtonLink to="/courses" size="lg" iconRight={ArrowRight}>
@@ -112,12 +112,12 @@ export default function HomePage() {
           <div className="pointer-events-none absolute -bottom-28 left-1/3 size-64 rounded-full bg-white/5" aria-hidden="true" />
           <div className="relative grid items-center gap-8 md:grid-cols-[1.3fr_1fr]">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-200">Free · 3 months · Mon–Fri</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-200">Standard and Premium access · 3 months · Mon–Fri</p>
               <h2 id="intern-banner" className="mt-3 text-2xl font-bold text-white sm:text-3xl">
-                Start Your Career With a Free Internship
+                Start Your Career With a Global360 Internship
               </h2>
               <p className="mt-3 max-w-xl text-sm leading-6 text-primary-100">
-                Join a three-month online internship with practical tasks every working day, mentor feedback on your submissions, and a completion certificate for participants who meet the requirements and score at least 70%.
+                Apply for free when no access fee is set, use Standard/Premium access, or buy a standalone pass. Complete practical tasks with mentor feedback and work toward a verifiable certificate. Eligible live-course graduates can redeem a one-time voucher.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <ButtonLink to="/internship" variant="white" iconRight={ArrowRight}>
@@ -177,11 +177,11 @@ export default function HomePage() {
       <Modal open={videoOpen} onClose={() => setVideoOpen(false)} title="How Global360 works" size="md">
         <ol className="space-y-4">
           {[
-            ['Create a free account', 'Sign up in under a minute — no payment details needed.'],
-            ['Learn with structured courses', 'Enrol in any course, watch lessons and mark them complete to track your progress.'],
-            ['Apply for the free internship', 'Choose a track and apply. Approved participants get a personal internship dashboard.'],
+            ['Create an account', 'Sign up in under a minute, then choose free access, a standalone option, or an optional learning plan.'],
+            ['Choose a course format', 'Video courses are included in every plan; live tutor-led courses are included in Premium. Standalone course access is available where a fee is shown.'],
+            ['Apply for the internship', 'Standard and Premium include internships. A standalone internship pass may be available for individual programs.'],
             ['Complete daily tasks', 'Submit practical work Monday to Friday. Reviewers assess it and give feedback.'],
-            ['Earn your certificate', 'Meet the completion requirements with a final score of at least 70% to receive a verifiable certificate.'],
+            ['Earn your certificate', 'Meet the course or internship completion requirements. Certificate fees are included when issued during your active subscription; eligible live-course graduates can also use a one-time internship certificate voucher.'],
           ].map(([t, d], i) => (
             <li key={t} className="flex gap-3">
               <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-white">{i + 1}</span>

@@ -26,6 +26,7 @@ export function getAssistantPageContext(pathname) {
   if (pathname === '/admin/internship-tasks') return 'admin_tasks';
   if (pathname.startsWith('/admin/reviews')) return 'admin_reviews';
   if (pathname === '/admin/certificates') return 'admin_certificates';
+  if (pathname === '/admin/payments') return 'admin_payments';
   if (pathname === '/admin/settings') return 'admin_settings';
   if (pathname.startsWith('/admin/')) return 'admin_area';
   return 'other';
