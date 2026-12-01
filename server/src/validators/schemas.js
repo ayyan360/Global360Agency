@@ -37,6 +37,7 @@ export const registerBody = z.object({
 export const certificatePaymentListQuery = z.object({
   status: z.enum(['pending', 'approved', 'rejected']).optional(),
   certificateType: z.enum(['course', 'internship']).optional(),
+  paymentPurpose: z.enum(['certificate', 'course_enrollment', 'subscription', 'internship_access']).optional(),
   ...paginationQuery,
 });
 export const certificatePaymentReviewBody = z.object({
@@ -68,6 +69,9 @@ export const courseListQuery = z.object({
 });
 export const reviewBody = z.object({ rating: z.coerce.number().int().min(1).max(5), comment: optionalText(2000) });
 export const lessonCompleteBody = z.object({ completed: z.boolean().default(true) });
+export const courseEnrollBody = z.object({ learningMode: z.enum(['video', 'live']).default('video') });
+export const subscriptionPurchaseBody = z.object({ plan: z.enum(['basic', 'standard', 'premium']) });
+export const internshipVoucherBody = z.object({ code: z.string().trim().min(8).max(32) });
 export const aiAssistantBody = z.object({
   messages: z
     .array(
@@ -106,6 +110,7 @@ export const aiAssistantBody = z.object({
     'admin_tasks',
     'admin_reviews',
     'admin_certificates',
+    'admin_payments',
     'admin_settings',
     'admin_area',
     'other',
@@ -177,6 +182,8 @@ const courseFields = {
   requirements: stringList(20, 300).default([]),
   language: trimmed(2, 40, 'Language').default('English'),
   isFree: z.boolean().default(true),
+  videoCourseFee: z.coerce.number().int().min(0).max(10000000).default(0),
+  liveCourseFee: z.coerce.number().int().min(0).max(10000000).default(0),
   certificateFee: z.coerce.number().int().min(0).max(10000000).default(0),
 };
 export const courseCreateBody = z.object(courseFields);
@@ -197,6 +204,12 @@ export const lessonBody = z.object({
   position: z.coerce.number().int().min(0).optional(),
   moduleId: uuid.optional(),
 });
+export const courseLiveSessionBody = z.object({
+  title: trimmed(2, 160, 'Title'),
+  startsAt: z.iso.datetime({ offset: true }),
+  durationMinutes: z.coerce.number().int().min(15).max(480).default(60),
+  meetingUrl: z.string().trim().url().max(500).refine((value) => /^https:\/\/meet\.google\.com\//i.test(value), 'Enter a Google Meet link.'),
+});
 export const reorderBody = z.object({ orderedIds: z.array(uuid).min(1).max(500) });
 export const enrollmentListQuery = z.object({ search: z.string().trim().max(100).optional(), courseId: uuid.optional(), status: z.enum(['active', 'completed', 'cancelled']).optional(), ...paginationQuery });
 
@@ -215,6 +228,7 @@ export const programBody = z.object({
   applicationOpenAt: optionalDateTime,
   applicationCloseAt: optionalDateTime,
   capacity: z.coerce.number().int().min(1).max(100000).nullable().optional(),
+  accessFee: z.coerce.number().int().min(0).max(10000000).default(0),
   certificateFee: z.coerce.number().int().min(0).max(10000000).default(0),
   workingDays: z.array(z.number().int().min(1).max(7)).min(1).max(7).default([1, 2, 3, 4, 5]),
   timezone: z.string().trim().min(1).max(64).default('UTC'),
@@ -363,4 +377,7 @@ export const settingsBody = z.object({
     accountHolder: z.string().trim().max(120).optional(),
     accountNumber: z.string().trim().max(80).optional(),
   }).optional(),
+});
+export const courseOutlineBody = z.object({
+  title: z.string().trim().min(1).max(120),
 });

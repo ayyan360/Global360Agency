@@ -9,17 +9,33 @@ import { getCertificatePdfForUser } from '../services/internship/certificateServ
 import * as notifications from '../services/notificationService.js';
 import { certificateFilename } from '../utils/certificateFilename.js';
 import * as certificatePayments from '../services/certificatePaymentService.js';
+import { redeemCourseCompletionVoucher } from '../services/courseVoucherService.js';
+import * as subscriptions from '../services/subscriptionService.js';
 
 // ----- Learning -----
 export const dashboard = async (req, res) => ok(res, await learning.studentDashboard(req.user));
+export const subscription = async (req, res) => ok(res, await subscriptions.getSubscriptionSummary(req.user.id));
+export async function purchaseSubscription(req, res) {
+  const result = await subscriptions.createSubscriptionPurchase(req.user.id, req.valid.body.plan);
+  created(res, { id: result.id, plan: result.plan, feeAmount: result.feeAmount, status: result.status });
+}
+export const internshipAccess = async (req, res) => ok(res, await subscriptions.getInternshipAccessSummary(req.user.id, req.params.programId));
 export const myCourses = async (req, res) => ok(res, await learning.studentCourses(req.user));
 export const progress = async (req, res) => ok(res, await learning.studentProgress(req.user));
 export const wishlist = async (req, res) => ok(res, await learning.listWishlist(req.user));
 
 export async function enroll(req, res) {
-  const { enrollment, course } = await learning.enrollInCourse(req.user, req.params.courseId);
-  created(res, { enrollmentId: enrollment.id, courseId: course.id, slug: course.slug, status: enrollment.status });
+  const { enrollment, course } = await learning.enrollInCourse(req.user, req.params.courseId, req.valid.body.learningMode);
+  created(res, {
+    enrollmentId: enrollment.id,
+    courseId: course.id,
+    slug: course.slug,
+    status: enrollment.status,
+    learningMode: enrollment.learningMode,
+    paymentStatus: enrollment.paymentStatus,
+  });
 }
+export const redeemInternshipVoucher = async (req, res) => ok(res, await redeemCourseCompletionVoucher(req.user, req.valid.body.code));
 
 export const getLesson = async (req, res) => ok(res, await learning.getLessonForViewer(req.user, req.params.lessonId));
 export const completeLesson = async (req, res) => ok(res, await learning.setLessonCompletion(req.user, req.params.lessonId, req.valid.body?.completed ?? true));
@@ -38,7 +54,10 @@ export async function apply(req, res) {
   const app = await applications.submitApplication(req.user, req.params.programId, req.valid.body);
   created(res, app.toApplicantJSON());
 }
-export const myApplications = async (req, res) => ok(res, await applications.listMyApplications(req.user));
+export async function myApplications(req, res) {
+  await applications.autoApproveSubscriberApplications(req.user);
+  return ok(res, await applications.listMyApplications(req.user));
+}
 export const withdrawApplication = async (req, res) => ok(res, await applications.withdrawApplication(req.user, req.params.id));
 
 export const internshipDashboard = async (req, res) => ok(res, await participant.participantDashboard(req.user));
@@ -66,7 +85,7 @@ export async function submitTask(req, res) {
 export const taskSubmissions = async (req, res) => ok(res, await submissions.getSubmissionHistoryForParticipant(req.user, req.params.taskId));
 
 export async function downloadCertificate(req, res) {
-  const { certificate, pdf } = await getCertificatePdfForUser(req.user);
+  const { certificate, pdf } = await getCertificatePdfForUser(req.user, { enrollmentId: req.params.enrollmentId });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${certificateFilename('Internship', certificate.programTitle)}"`);
   res.setHeader('Cache-Control', 'private, no-store');
@@ -78,6 +97,36 @@ export async function submitCertificatePaymentReceipt(req, res) {
     req.params.certificateType,
     req.params.certificateId,
     req.file
+  );
+  created(res, result);
+}
+export async function submitCoursePaymentReceipt(req, res) {
+  const result = await certificatePayments.submitPaymentReceipt(
+    req.user,
+    'course',
+    req.params.enrollmentId,
+    req.file,
+    'course_enrollment'
+  );
+  created(res, result);
+}
+export async function submitSubscriptionPaymentReceipt(req, res) {
+  const result = await certificatePayments.submitPaymentReceipt(
+    req.user,
+    'course',
+    req.params.subscriptionId,
+    req.file,
+    'subscription'
+  );
+  created(res, result);
+}
+export async function submitInternshipAccessPaymentReceipt(req, res) {
+  const result = await certificatePayments.submitPaymentReceipt(
+    req.user,
+    'internship',
+    req.params.programId,
+    req.file,
+    'internship_access'
   );
   created(res, result);
 }

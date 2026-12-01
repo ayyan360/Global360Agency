@@ -57,9 +57,12 @@ The server logs a warning on startup if migrations are pending. Health check: `G
 
 ### Certificate payments
 
-- Set the course certificate fee on each course and the internship certificate fee on each program. Fees are in PKR; set `0` for a free certificate.
+- Configure standalone video/live course fees and certificate fees in **Admin → Courses**, and standalone internship access and certificate fees in the program editor. Fees are in PKR. A zero access fee makes the item free without a subscription.
+- The six-month plans are Basic (PKR 15,000: video courses), Standard (PKR 30,000: video courses and internships), and Premium (PKR 50,000: video and live courses plus internships). Access starts after an administrator approves the subscription receipt.
+- Add each live class time and Google Meet link in the course's **Live schedule** tab. Verify the schedule and links before publishing them; only learners with Premium access, approved standalone payment, or free access to a zero-fee live course receive the private links.
+- Eligible completed live-course learners receive a unique, one-time voucher that can cover one qualifying internship certificate fee. Certificate fees are waived when the certificate is issued during an active subscription; otherwise the normal certificate payment flow applies.
 - Configure the bank name, account holder, and bank account/IBAN under **Admin → Settings**. Verify the destination account before sharing payment instructions; do not use a card number as a bank transfer account.
-- Admins review uploaded receipt images under **Admin → Certificates → Certificate payment receipts**. The server blocks downloads and public verification of paid certificates until an admin approves payment.
+- Admins review uploaded receipt images under **Admin → Payment Approvals**. The server blocks live-course access and paid-certificate downloads/public verification until an admin approves payment.
 - Receipt uploads accept JPG, PNG, or WEBP images up to 5 MB. Configure private persistent storage before accepting receipts.
 
 ## 6. Background jobs

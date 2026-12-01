@@ -17,6 +17,7 @@ import { audit } from '../auditService.js';
 import { programPolicy } from './policy.js';
 import { programDays, isValidTimezone, totalWeeks, computeTaskTimes } from './scheduleService.js';
 import { removeStoredTaskPdfs } from './taskAttachmentService.js';
+import { getInternshipAccessSummary } from '../subscriptionService.js';
 
 const ACTIVE_ENROLLMENT = ['approved', 'in_progress', 'completed_qualified', 'completed_not_qualified'];
 
@@ -54,6 +55,7 @@ export function serializeProgram(program, extra = {}) {
     timezone: policy.timezone,
     certificateThreshold: policy.certificateThreshold,
     certificateFee: p.certificateFee,
+    accessFee: p.accessFee,
     scheduleConfig: policy.schedule,
     scoringPolicy: policy.scoring,
     completionRules: policy.completion,
@@ -105,6 +107,7 @@ export async function getPublicProgram(slug, user) {
     viewer = {
       application: application ? { id: application.id, status: application.status, createdAt: application.createdAt } : null,
       enrollment: enrollment ? { id: enrollment.id, status: enrollment.status } : null,
+      access: user.role === 'student' ? await getInternshipAccessSummary(user.id, program.id) : null,
     };
   }
   return serializeProgram(program, {

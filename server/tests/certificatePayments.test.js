@@ -14,6 +14,7 @@ import {
   PNG_BYTES,
 } from './helpers.js';
 import { evaluateEnrollment, verifyCertificate } from '../src/services/internship/certificateService.js';
+import { CourseEnrollment, CourseCompletionVoucher, Subscription } from '../src/models/index.js';
 
 describe('Certificate payment receipts', () => {
   before(resetDatabase);
@@ -22,10 +23,16 @@ describe('Certificate payment receipts', () => {
   it('keeps course certificates locked until an admin approves a private receipt', async () => {
     const { course, lessons } = await createCourse({ lessons: 1, preview: 1 });
     await course.update({ curriculumLocked: true, certificateFee: 1200 });
-    const student = await createUser('student');
+    const student = await createUser('student', { withSubscription: false });
     const admin = await agentFor(await createUser('admin'));
     const studentAgent = await agentFor(student);
-    await studentAgent.post(`/api/courses/${course.id}/enroll`);
+    await CourseEnrollment.create({
+      userId: student.id,
+      courseId: course.id,
+      learningMode: 'video',
+      paymentStatus: 'approved',
+      courseFeeAmount: 900,
+    });
     await studentAgent.post(`/api/lessons/${lessons[0].id}/complete`).send({ completed: true });
 
     const items = (await studentAgent.get('/api/student/courses')).body.data;
@@ -66,7 +73,7 @@ describe('Certificate payment receipts', () => {
     const receiptNotification = adminNotifications.find((notification) => notification.resourceId === submission.body.data.id);
     assert.equal(receiptNotification.type, 'certificate_payment_submitted');
     assert.equal(receiptNotification.title, 'Certificate payment receipt received');
-    assert.equal(receiptNotification.link, '/admin/certificates');
+    assert.equal(receiptNotification.link, '/admin/payments?paymentPurpose=certificate');
 
     await course.update({ certificateFee: 1600 });
     const list = await admin.get('/api/admin/certificate-payments?status=pending');
@@ -105,7 +112,7 @@ describe('Certificate payment receipts', () => {
 
   it('requires payment approval before an internship certificate can be downloaded or verified', async () => {
     const reviewer = await createUser('reviewer');
-    const student = await createUser('student');
+    const student = await createUser('student', { withSubscription: false });
     const program = await createProgram({ startDate: isoDay(-90), endDate: isoDay(-5), certificateFee: 850 });
     const task = await createTask(program, {
       availableAt: new Date(Date.now() - 80 * 86400000),
@@ -131,6 +138,87 @@ describe('Certificate payment receipts', () => {
     const admin = await agentFor(await createUser('admin'));
     assert.equal((await admin.post(`/api/admin/certificate-payments/${submission.body.data.id}/review`).send({ decision: 'approve' })).status, 200);
     assert.equal((await studentAgent.get('/api/student/internship/certificate/download')).status, 200);
+    assert.equal((await verifyCertificate(certificate.certificateNumber)).status, 'valid');
+  });
+
+  it('lets only the owner redeem a completed live-course voucher once for an internship certificate', async () => {
+    const reviewer = await createUser('reviewer');
+    const student = await createUser('student', { withSubscription: false });
+    const program = await createProgram({ startDate: isoDay(-90), endDate: isoDay(-5), certificateFee: 850 });
+    const task = await createTask(program, {
+      availableAt: new Date(Date.now() - 80 * 86400000),
+      dueAt: new Date(Date.now() - 79 * 86400000),
+    });
+    const internshipEnrollment = await enroll(student, program);
+    await addAssessed(task, internshipEnrollment, reviewer, { marks: 10 });
+    const { certificate } = await evaluateEnrollment(internshipEnrollment.id);
+    assert.ok(certificate);
+    const outsiderUser = await createUser('student', { withSubscription: false });
+    const outsiderEnrollment = await enroll(outsiderUser, program);
+    await addAssessed(task, outsiderEnrollment, reviewer, { marks: 10 });
+    await evaluateEnrollment(outsiderEnrollment.id);
+
+    const { course } = await createCourse({ lessons: 1 });
+    const courseEnrollment = await CourseEnrollment.create({
+      userId: student.id,
+      courseId: course.id,
+      learningMode: 'live',
+      paymentStatus: 'approved',
+      status: 'completed',
+    });
+    const voucher = await CourseCompletionVoucher.create({
+      courseEnrollmentId: courseEnrollment.id,
+      userId: student.id,
+      code: 'G360-0123456789ABCDEF',
+    });
+    const studentAgent = await agentFor(student);
+    const outsider = await agentFor(outsiderUser);
+
+    await certificate.update({ feeWaived: true });
+    assert.equal((await studentAgent.post('/api/student/internship/certificate/voucher').send({ code: voucher.code })).status, 409);
+    await certificate.update({ feeWaived: false });
+    const wrongOwner = await outsider.post('/api/student/internship/certificate/voucher').send({ code: voucher.code });
+    assert.equal(wrongOwner.status, 403);
+    const redeemed = await studentAgent.post('/api/student/internship/certificate/voucher').send({ code: voucher.code });
+    assert.equal(redeemed.status, 200);
+    const info = await studentAgent.get('/api/student/internship/certificate');
+    assert.equal(info.body.data.voucherApplied, true);
+    assert.equal(info.body.data.certificatePayment.required, false);
+    assert.equal((await studentAgent.get('/api/student/internship/certificate/download')).status, 200);
+    assert.equal((await verifyCertificate(certificate.certificateNumber)).status, 'valid');
+    assert.equal((await studentAgent.post('/api/student/internship/certificate/voucher').send({ code: voucher.code })).status, 409);
+  });
+
+  it('lets Premium subscribers redeem live-course vouchers after their subscription expires', async () => {
+    const student = await createUser('student', { subscriptionPlan: 'premium' });
+    const learner = await agentFor(student);
+    const admin = await agentFor(await createUser('admin'));
+    const { course } = await createCourse({ lessons: 1 });
+    const enrolled = await learner.post(`/api/courses/${course.id}/enroll`).send({ learningMode: 'live' });
+    assert.equal(enrolled.status, 201);
+    assert.equal(enrolled.body.data.paymentStatus, 'not_required');
+    assert.equal((await admin.post(`/api/admin/courses/${course.id}/enrollments/${enrolled.body.data.enrollmentId}/complete`)).status, 200);
+
+    const subscription = await Subscription.findOne({ where: { userId: student.id, plan: 'premium' } });
+    await subscription.update({ endsAt: new Date(Date.now() - 86400000) });
+    const reviewer = await createUser('reviewer');
+    const program = await createProgram({ startDate: isoDay(-90), endDate: isoDay(-5), certificateFee: 850 });
+    const task = await createTask(program, {
+      availableAt: new Date(Date.now() - 80 * 86400000),
+      dueAt: new Date(Date.now() - 79 * 86400000),
+    });
+    const internshipEnrollment = await enroll(student, program);
+    await addAssessed(task, internshipEnrollment, reviewer, { marks: 10 });
+    const { certificate } = await evaluateEnrollment(internshipEnrollment.id);
+    assert.equal(certificate.feeWaived, false);
+
+    const courseInfo = (await learner.get('/api/student/courses')).body.data.find((item) => item.course.id === course.id);
+    const voucherCode = courseInfo.completionVoucher?.code;
+    assert.match(voucherCode, /^G360-[A-F0-9]{16}$/);
+    const certificateInfo = (await learner.get('/api/student/internship/certificate')).body.data;
+    assert.equal(certificateInfo.availableVouchers[0].code, voucherCode);
+    assert.equal((await learner.post('/api/student/internship/certificate/voucher').send({ code: voucherCode })).status, 200);
+    assert.equal((await learner.get('/api/student/internship/certificate/download')).status, 200);
     assert.equal((await verifyCertificate(certificate.certificateNumber)).status, 'valid');
   });
 });

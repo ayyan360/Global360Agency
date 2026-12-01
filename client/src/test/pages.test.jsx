@@ -14,6 +14,9 @@ import { AuthProvider } from '../context/AuthContext.jsx';
 import { ToastProvider } from '../context/ToastContext.jsx';
 import { RequireAuth } from '../routes/guards.jsx';
 import LoginPage from '../pages/auth/LoginPage.jsx';
+import CourseDetailPage from '../pages/public/CourseDetailPage.jsx';
+import CourseOutlinePage from '../pages/public/CourseOutlinePage.jsx';
+import InternshipCertificatePage from '../pages/student/InternshipCertificatePage.jsx';
 import VerifyCertificatePage from '../pages/public/VerifyCertificatePage.jsx';
 import { ApiError } from '../services/api.js';
 
@@ -27,6 +30,62 @@ function renderWithProviders(ui, { route = '/' } = {}) {
   );
 }
 
+function mockCourseDetail({
+  videoSubscriptionAccess = false,
+  liveSubscriptionAccess = false,
+  videoCourseFee = 2000,
+  liveCourseFee = 3000,
+  certificateFee = 1000,
+} = {}) {
+  apiMock.get.mockImplementation(async (url) => {
+    if (url === '/auth/me') return { data: { data: { user: null } } };
+    if (url === '/courses/course-one') {
+      return {
+        data: {
+          data: {
+            id: 'course-id',
+            slug: 'course-one',
+            title: 'Course One',
+            shortDescription: 'A practical course',
+            description: 'Course description',
+            category: 'Web Development',
+            level: 'beginner',
+            language: 'English',
+            lessonCount: 1,
+            durationSeconds: 600,
+            rating: null,
+            reviewCount: 0,
+            videoCourseFee,
+            liveCourseFee,
+            certificateFee,
+            isSample: false,
+            modules: [{
+              id: 'module-id',
+              title: 'Module One',
+              lessons: [{ id: 'lesson-id', title: 'Lesson One', durationSeconds: 600, isPreview: false, isCompleted: false }],
+            }],
+            reviews: [],
+            related: [],
+            viewer: {
+              isEnrolled: false,
+              enrollment: null,
+              videoSubscriptionAccess,
+              liveSubscriptionAccess,
+              completedLessons: 0,
+              totalLessons: 1,
+              progress: 0,
+              nextLessonId: 'lesson-id',
+              inWishlist: false,
+              canManage: false,
+            },
+          },
+        },
+      };
+    }
+    throw new Error(`unexpected GET ${url}`);
+  });
+}
+
 beforeEach(() => {
   Object.values(apiMock).forEach((fn) => fn.mockReset());
   apiMock.get.mockImplementation(async (url) => {
@@ -36,6 +95,193 @@ beforeEach(() => {
 });
 
 describe('Pages', () => {
+  it('displays the administrator-uploaded course outline image', async () => {
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/auth/me') return { data: { data: { user: null } } };
+      if (url === '/course-outlines') {
+        return {
+          data: {
+            data: [
+              { id: 'web-outline', title: 'Web Development', imageUrl: '/course-outlines/outline-id/image?v=2026-12-01T00%3A00%3A00.000Z' },
+              { id: 'graphic-outline', title: 'Graphic Design', imageUrl: '/course-outlines/graphic-id/image?v=2026-12-01T00%3A00%3A00.000Z' },
+            ],
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/course-outlines" element={<CourseOutlinePage />} />
+      </Routes>,
+      { route: '/course-outlines' }
+    );
+
+    expect(await screen.findByRole('button', { name: 'View Web Development course outline' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'View Graphic Design course outline' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'View Web Development course outline' }));
+    expect(screen.getByRole('dialog', { name: 'Web Development Course Outline' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Web Development course outline' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Maximize Web Development course outline' }));
+    expect(screen.getByRole('button', { name: 'Restore Web Development course outline' })).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('uses the nested enrollment state to show an active course subscription', async () => {
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/auth/me') return { data: { data: { user: null } } };
+      if (url === '/courses/course-one') {
+        return {
+          data: {
+            data: {
+              id: 'course-id',
+              slug: 'course-one',
+              title: 'Course One',
+              shortDescription: 'A practical course',
+              description: 'Course description',
+              category: 'Web Development',
+              level: 'beginner',
+              language: 'English',
+              lessonCount: 1,
+              durationSeconds: 600,
+              rating: null,
+              reviewCount: 0,
+              videoCourseFee: 2000,
+              liveCourseFee: 3000,
+              certificateFee: 1000,
+              isSample: false,
+              modules: [{
+                id: 'module-id',
+                title: 'Module One',
+                lessons: [{ id: 'lesson-id', title: 'Lesson One', durationSeconds: 600, isPreview: false, isCompleted: false }],
+              }],
+              reviews: [],
+              related: [],
+              viewer: {
+                isEnrolled: true,
+                enrollment: { id: 'enrollment-id', status: 'active', learningMode: 'video', paymentStatus: 'pending', accessActive: true },
+                completedLessons: 0,
+                totalLessons: 1,
+                progress: 0,
+                nextLessonId: 'lesson-id',
+                inWishlist: false,
+                canManage: false,
+              },
+            },
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    renderWithProviders(
+      <Routes>
+        <Route path="/courses/:slug" element={<CourseDetailPage />} />
+      </Routes>,
+      { route: '/courses/course-one' }
+    );
+    expect(await screen.findByRole('link', { name: 'Start Learning' })).toHaveAttribute('href', '/learn/course-one/lesson-id');
+    expect(screen.queryByRole('link', { name: 'View payment status' })).not.toBeInTheDocument();
+  });
+
+  it('shows only charges not covered by the learner subscription', async () => {
+    mockCourseDetail({ videoSubscriptionAccess: true });
+    renderWithProviders(
+      <Routes>
+        <Route path="/courses/:slug" element={<CourseDetailPage />} />
+      </Routes>,
+      { route: '/courses/course-one' }
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log in to Enroll' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText(/PKR 2,000/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/PKR 3,000/)).not.toHaveLength(0);
+    expect(screen.queryByText(/Certificate PKR 1,000/)).not.toBeInTheDocument();
+  });
+
+  it('hides all prices when Premium covers both course options', async () => {
+    mockCourseDetail({ videoSubscriptionAccess: true, liveSubscriptionAccess: true });
+    renderWithProviders(
+      <Routes>
+        <Route path="/courses/:slug" element={<CourseDetailPage />} />
+      </Routes>,
+      { route: '/courses/course-one' }
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log in to Enroll' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText(/PKR/)).not.toBeInTheDocument();
+  });
+
+  it('lets learners choose either free course option without a subscription', async () => {
+    mockCourseDetail({ videoCourseFee: 0, liveCourseFee: 0, certificateFee: 0 });
+    renderWithProviders(
+      <Routes>
+        <Route path="/courses/:slug" element={<CourseDetailPage />} />
+      </Routes>,
+      { route: '/courses/course-one' }
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log in to Enroll' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getAllByText('Free')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /Learn with video lessons/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Learn live with an experienced tutor/ })).toBeEnabled();
+    expect(screen.queryByText(/subscription required/i)).not.toBeInTheDocument();
+  });
+
+  it('shows older internship certificates alongside the current enrollment', async () => {
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/auth/me') return { data: { data: { user: null } } };
+      if (url === '/student/courses') return { data: { data: [] } };
+      if (url === '/student/internship/certificate') {
+        return {
+          data: {
+            data: {
+              enrollment: { id: 'current-enrollment', endDate: '2026-12-01', program: { title: 'Current Program' } },
+              results: {
+                outcome: 'in_progress',
+                checks: [],
+                completionProgress: 50,
+                finalScore: null,
+                provisionalScore: 60,
+                scoreIsFinal: false,
+                threshold: 70,
+                counts: { approved: 1, totalRequired: 2 },
+                policy: { explanation: 'Required task assessments determine your final score.' },
+                marks: { earned: 3, possible: 5 },
+              },
+              certificate: null,
+              certificates: [{
+                id: 'old-certificate',
+                enrollmentId: 'old-enrollment',
+                certificateNumber: 'G360-2026-ABCDEFGH',
+                programTitle: 'Previously Completed Program',
+                track: 'Web Development',
+                issuedAt: '2026-10-01',
+                status: 'valid',
+                verificationPath: '/verify-certificate/G360-2026-ABCDEFGH',
+                certificatePayment: { required: false, status: null },
+              }],
+              certificatePayment: null,
+              voucherApplied: false,
+              availableVouchers: [],
+            },
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    renderWithProviders(<InternshipCertificatePage />, { route: '/student/certificates' });
+    expect(await screen.findByText('Other internship certificates')).toBeInTheDocument();
+    expect(screen.getByText('Previously Completed Program')).toBeInTheDocument();
+    expect(screen.getByText('G360-2026-ABCDEFGH')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download Certificate (PDF)' })).toBeEnabled();
+  });
+
   it('Login validates input before calling the API', async () => {
     renderWithProviders(<LoginPage />, { route: '/login' });
     await userEvent.click(await screen.findByRole('button', { name: 'Login' }));

@@ -13,6 +13,7 @@ import { InternshipCertificate } from '../models/index.js';
 import { notFound } from '../utils/errors.js';
 import { certificateFilename } from '../utils/certificateFilename.js';
 import * as certificatePayments from '../services/certificatePaymentService.js';
+import * as courseOutline from '../services/courseOutlineService.js';
 
 const ctx = (req) => ({ ip: clientIp(req) });
 const list = (res, { items, meta }) => ok(res, items, meta);
@@ -33,6 +34,11 @@ export const listCourses = async (req, res) => list(res, await admin.adminListCo
 export const getCourse = async (req, res) => ok(res, await admin.adminGetCourse(req.user, req.params.id));
 export const createCourse = async (req, res) => created(res, await admin.createCourse(req.user, req.valid.body, ctx(req)));
 export const updateCourse = async (req, res) => ok(res, await admin.updateCourse(req.user, req.params.id, req.valid.body, ctx(req)));
+export const createCourseLiveSession = async (req, res) => created(res, await admin.createCourseLiveSession(req.user, req.params.id, req.valid.body));
+export const deleteCourseLiveSession = async (req, res) => {
+  await admin.deleteCourseLiveSession(req.user, req.params.sessionId);
+  ok(res, { deleted: true });
+};
 export async function deleteCourse(req, res) {
   await admin.deleteCourse(req.user, req.params.id, ctx(req));
   noContent(res);
@@ -181,3 +187,7 @@ export async function updateSettings(req, res) {
   await audit({ actorId: req.user.id, action: 'settings.updated', entityType: 'SiteSetting', metadata: { keys: Object.keys(req.valid.body) }, ip: clientIp(req) });
   ok(res, { ...await getPublicSettings(), certificatePayments: await getSetting('certificatePayments') });
 }
+export const uploadCourseOutline = async (req, res) => created(res, await courseOutline.uploadCourseOutline(req.user, req.valid.body, req.file, ctx(req)));
+export const deleteCourseOutline = async (req, res) => {
+  ok(res, await courseOutline.deleteCourseOutline(req.user, req.params.id, ctx(req)));
+};

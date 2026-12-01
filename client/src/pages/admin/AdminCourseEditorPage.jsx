@@ -7,10 +7,11 @@ import { useDocumentTitle } from '../../hooks/useCommon.js';
 import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { Alert, Button, ButtonLink, Card, Checkbox, ErrorState, Input, PageHeader, PageLoader, Select, StatusBadge, Tabs, Textarea } from '../../components/common/ui.jsx';
+import { Alert, Button, ButtonLink, Card, ErrorState, Input, PageHeader, PageLoader, Select, StatusBadge, Tabs, Textarea } from '../../components/common/ui.jsx';
 import { ConfirmDialog } from '../../components/common/Modal.jsx';
 import { DataTable } from '../../components/common/DataTable.jsx';
 import { CourseContentManager } from '../../components/admin/CourseContentManager.jsx';
+import { CourseLiveScheduleManager } from '../../components/admin/CourseLiveScheduleManager.jsx';
 import { linesToList, listToLines } from '../../components/admin/AdminKit.jsx';
 import { formatDate } from '../../utils/format.js';
 
@@ -34,7 +35,8 @@ function CourseForm({ course, onSaved }) {
       language: course?.language || 'English',
       outcomes: listToLines(course?.outcomes),
       requirements: listToLines(course?.requirements),
-      isFree: course?.isFree ?? true,
+      videoCourseFee: course?.videoCourseFee ?? 0,
+      liveCourseFee: course?.liveCourseFee ?? 0,
       certificateFee: course?.certificateFee ?? 0,
     },
   });
@@ -79,7 +81,9 @@ function CourseForm({ course, onSaved }) {
           <Input label="Thumbnail image URL" placeholder="https://… (leave empty for a generated cover)" error={errors.thumbnailUrl?.message} {...register('thumbnailUrl')} />
           <Input label="URL slug" placeholder="Auto-generated from title" hint="Leave empty to generate automatically." error={errors.slug?.message} {...register('slug')} />
           <Input label="Language" error={errors.language?.message} {...register('language')} />
-          <div className="flex items-end"><Checkbox label="Free course" description="Students can enrol without payment." {...register('isFree')} /></div>
+          <p className="text-sm text-muted md:col-span-2">Subscriptions bundle course access. Learners can also pay standalone fees; a fee of 0 makes that option free.</p>
+          <Input label="Standalone video-course fee (PKR)" type="number" min={0} step={1} hint="Set to 0 for free enrollment without a subscription." error={errors.videoCourseFee?.message} {...register('videoCourseFee', { valueAsNumber: true })} />
+          <Input label="Standalone live-course fee (PKR)" type="number" min={0} step={1} hint="Set to 0 for free access without a subscription; Premium members are included." error={errors.liveCourseFee?.message} {...register('liveCourseFee', { valueAsNumber: true })} />
           <Input label="Certificate fee (PKR)" type="number" min={0} step={1} hint="Set to 0 for a free certificate." error={errors.certificateFee?.message} {...register('certificateFee', { valueAsNumber: true })} />
           <Textarea label="Learning outcomes (one per line)" rows={4} error={errors.outcomes?.message} {...register('outcomes')} />
           <Textarea label="Requirements (one per line)" rows={4} error={errors.requirements?.message} {...register('requirements')} />
@@ -128,11 +132,13 @@ function Enrollments({ courseId, curriculumLocked }) {
           { key: 'user', header: 'Student', render: (e) => <span><b className="font-medium">{e.user?.name}</b><br /><span className="text-xs text-muted">{e.user?.email}</span></span> },
           { key: 'enrolledAt', header: 'Enrolled', render: (e) => formatDate(e.enrolledAt) },
           { key: 'progress', header: 'Progress', render: (e) => `${e.progress ?? 0}%` },
+          { key: 'learningMode', header: 'Learning', render: (e) => e.learningMode === 'live' ? `Live tutor · PKR ${Number(e.courseFeeAmount).toLocaleString()}` : 'Video lessons' },
+          { key: 'paymentStatus', header: 'Access', render: (e) => e.paymentStatus === 'not_required' ? 'Subscription included' : <StatusBadge status={e.paymentStatus} /> },
           { key: 'status', header: 'Status', render: (e) => <StatusBadge status={e.status} /> },
           {
             key: 'actions',
             header: 'Action',
-            render: (e) => e.status === 'active' ? (
+            render: (e) => e.status === 'active' && (e.learningMode !== 'live' || e.paymentStatus === 'approved') ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -203,9 +209,10 @@ export default function AdminCourseEditorPage() {
           </>
         )}
       />
-      {!isNew && <Tabs className="mb-5" value={tab} onChange={setTab} tabs={[{ value: 'details', label: 'Details' }, { value: 'content', label: 'Modules & lessons' }, { value: 'enrollments', label: 'Enrollments' }]} />}
+      {!isNew && <Tabs className="mb-5" value={tab} onChange={setTab} tabs={[{ value: 'details', label: 'Details' }, { value: 'content', label: 'Video lessons' }, { value: 'live', label: 'Live schedule' }, { value: 'enrollments', label: 'Enrollments' }]} />}
       {tab === 'details' && <Card><CourseForm course={course} onSaved={(c) => (isNew ? navigate(`/admin/courses/${c.id}`, { replace: true }) : reload())} /></Card>}
       {tab === 'content' && course && <Card><CourseContentManager course={course} onChanged={reload} /></Card>}
+      {tab === 'live' && course && <Card><CourseLiveScheduleManager course={course} onChanged={reload} /></Card>}
       {tab === 'enrollments' && course && <Enrollments courseId={course.id} curriculumLocked={course.curriculumLocked} />}
       <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} onConfirm={remove} loading={deleting} title="Delete course?" confirmLabel="Delete course" message="This permanently deletes the course, its modules and lessons. Courses with enrollments cannot be deleted — archive them instead." />
     </div>

@@ -21,6 +21,13 @@ export default function InternshipDetailPage() {
   const off = [1, 2, 3, 4, 5, 6, 7].filter((d) => !p.workingDays.includes(d)).map((d) => WEEKDAYS[d]);
   const w = p.applicationWindow;
   const viewer = p.viewer;
+  const access = viewer?.access;
+  const accessFee = Number(p.accessFee);
+  const accessLabel = access?.accessSource === 'subscription'
+    ? 'Included'
+    : access?.accessSource === 'standalone'
+      ? 'Paid'
+      : accessFee > 0 ? `PKR ${accessFee.toLocaleString()}` : 'Free';
 
   let cta;
   if (viewer?.enrollment) cta = <ButtonLink to="/student/internship" size="lg">Go to my internship</ButtonLink>;
@@ -49,10 +56,11 @@ export default function InternshipDetailPage() {
                 <div className="flex justify-between gap-3"><dt className="text-muted">Program dates</dt><dd className="text-right font-medium">{formatDate(p.startDate)} – {formatDate(p.endDate)}</dd></div>
                 {w.closesAt && <div className="flex justify-between gap-3"><dt className="text-muted">Apply by</dt><dd className="text-right font-medium">{formatDateTime(w.closesAt)}</dd></div>}
                 {p.seatsRemaining !== null && <div className="flex justify-between gap-3"><dt className="text-muted">Seats remaining</dt><dd className="font-medium">{p.seatsRemaining}</dd></div>}
-                <div className="flex justify-between gap-3"><dt className="text-muted">Cost</dt><dd className="font-semibold text-primary">Free</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Access</dt><dd className="text-right font-semibold text-primary">{accessLabel}</dd></div>
+                {!access?.subscription && p.certificateFee > 0 && <div className="flex justify-between gap-3"><dt className="text-muted">Certificate fee</dt><dd className="text-right font-medium">PKR {Number(p.certificateFee).toLocaleString()}</dd></div>}
               </dl>
               <div className="mt-5">{cta}</div>
-              {!user && w.isOpen && <p className="mt-2 text-xs text-muted">You'll be asked to log in or create a free account.</p>}
+              {!user && w.isOpen && <p className="mt-2 text-xs text-muted">You'll be asked to log in or create an account.</p>}
             </div>
           </div>
         </div>
@@ -127,6 +135,7 @@ export default function InternshipDetailPage() {
               <li className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" /> At least {p.completionRules.minCompletionPercent}% of required tasks approved</li>
               <li className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" /> Final score of at least {p.certificateThreshold}%</li>
             </ul>
+            {p.certificateFee > 0 && <p className="mt-3 text-xs text-muted">The certificate fee is PKR {Number(p.certificateFee).toLocaleString()}, unless a subscription active when the certificate is issued includes it or a valid one-time live-course voucher covers it.</p>}
           </div>
           {p.eligibility?.length > 0 && (
             <div className="card p-5">

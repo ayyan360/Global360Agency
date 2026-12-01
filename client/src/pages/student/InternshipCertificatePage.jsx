@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Award, Copy, Download, ExternalLink } from 'lucide-react';
 import { useApi } from '../../hooks/useApi.js';
 import { useDocumentTitle } from '../../hooks/useCommon.js';
-import { downloadFile } from '../../services/api.js';
+import { api, downloadFile } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Alert, Button, ButtonLink, Card, CardSkeleton, EmptyState, ErrorState, KeyValue, PageHeader, PageLoader, ProgressBar, StatusBadge, Tabs } from '../../components/common/ui.jsx';
 import { CertificatePreview, EligibilityChecklist, ScoringExplanation } from '../../components/internship/Results.jsx';
@@ -62,7 +62,10 @@ function CourseCertificates({ courses, loading, error, reload }) {
   return (
     <div className="space-y-5">
       {courses.map((item) => {
-        const complete = item.totalLessons > 0 && item.completedLessons === item.totalLessons;
+        const isLiveCourse = item.learningMode === 'live';
+        const complete = isLiveCourse
+          ? item.status === 'completed'
+          : item.totalLessons > 0 && item.completedLessons === item.totalLessons;
         const eligible = Boolean(item.course.curriculumLocked && complete && item.certificate);
         const certificate = item.certificate;
         return (
@@ -71,13 +74,17 @@ function CourseCertificates({ courses, loading, error, reload }) {
               <div>
                 <h2 className="text-lg font-semibold">{item.course.title}</h2>
                 <p className="mt-1 text-sm text-muted">
-                  {item.completedLessons} of {item.totalLessons} lessons completed
+                  {isLiveCourse
+                    ? (complete ? 'Live course completed by your teaching team' : 'Live course completion is confirmed by your teaching team')
+                    : `${item.completedLessons} of ${item.totalLessons} lessons completed`}
                   {item.course.curriculumLocked ? ' · Curriculum locked' : ' · Curriculum still open'}
                 </p>
               </div>
-              <span className="text-sm font-semibold">{item.progress}%</span>
+              {isLiveCourse
+                ? <StatusBadge status={item.status} />
+                : <span className="text-sm font-semibold">{item.progress}%</span>}
             </div>
-            <ProgressBar value={item.progress} label={`${item.course.title} completion`} className="mt-3" />
+            {!isLiveCourse && <ProgressBar value={item.progress} label={`${item.course.title} completion`} className="mt-3" />}
             {eligible ? (
               <div className="mt-5 space-y-4">
                 {item.certificatePayment?.required && item.certificatePayment.status !== 'approved' ? (
@@ -111,7 +118,11 @@ function CourseCertificates({ courses, loading, error, reload }) {
               </div>
             ) : (
               <p className="mt-4 text-sm text-muted">
-                {complete
+                {isLiveCourse
+                  ? complete
+                    ? 'Your live course is complete. Its course certificate will appear here after it has been issued; your internship voucher is available in My Courses.'
+                    : 'Your teaching team will mark the live course complete after you finish the scheduled classes. Any issued course certificate will appear here.'
+                  : complete
                   ? 'You have completed every lesson. Your certificate will be issued automatically once the course curriculum is locked.'
                   : 'Complete every lesson. Your certificate will be issued automatically after you finish and the course curriculum is locked.'}
               </p>
@@ -125,7 +136,10 @@ function CourseCertificates({ courses, loading, error, reload }) {
 
 function InternshipCertificate({ data, loading, error, reload }) {
   const toast = useToast();
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState(null);
+  const [voucherCode, setVoucherCode] = useState('');
+  const [voucherError, setVoucherError] = useState('');
+  const [redeemingVoucher, setRedeemingVoucher] = useState(false);
   if (error?.status === 404) {
     return <EmptyState icon={Award} title="Not participated" description="You are not enrolled in an internship program." action={<ButtonLink to="/student/internship">Explore internship</ButtonLink>} />;
   }
@@ -133,31 +147,118 @@ function InternshipCertificate({ data, loading, error, reload }) {
   if (loading || !data) return <PageLoader />;
   const { certificate: c, results: r, enrollment } = data;
   const verifyUrl = c ? `${window.location.origin}${c.verificationPath}` : null;
+  const previousCertificates = (data.certificates || []).filter((certificate) => certificate.id !== c?.id);
 
-  const download = async () => {
-    setDownloading(true);
+  const download = async (certificate = c) => {
+    const enrollmentId = certificate?.enrollmentId || enrollment.id;
+    setDownloading(enrollmentId);
     try {
-      await downloadFile('/student/internship/certificate/download', `Internship Completion - ${c.programTitle} - Global360.pdf`);
+      await downloadFile(
+        `/student/internship/certificates/${enrollmentId}/download`,
+        `Internship Completion - ${certificate.programTitle} - Global360.pdf`
+      );
     } catch (err) {
       toast.error(err.message);
     } finally {
-      setDownloading(false);
+      setDownloading(null);
+    }
+  };
+  const redeemVoucher = async (event) => {
+    event.preventDefault();
+    setVoucherError('');
+    setRedeemingVoucher(true);
+    try {
+      await api.post('/student/internship/certificate/voucher', { code: voucherCode });
+      setVoucherCode('');
+      toast.success('Voucher applied. Your internship certificate is available at no extra charge.');
+      await reload();
+    } catch (requestError) {
+      setVoucherError(requestError.message);
+    } finally {
+      setRedeemingVoucher(false);
     }
   };
 
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted">Internship program: <span className="font-medium text-ink">{enrollment.program.title}</span></p>
+      {previousCertificates.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-semibold">Other internship certificates</h2>
+          <ul className="mt-4 divide-y divide-line">
+            {previousCertificates.map((certificate) => {
+              const canDownload = certificate.status === 'valid' &&
+                (!certificate.certificatePayment?.required || certificate.certificatePayment.status === 'approved');
+              return (
+                <li key={certificate.id} className="py-4 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold">{certificate.programTitle}</h3>
+                      <p className="mt-1 text-sm text-muted">
+                        {certificate.track} · Issued {formatDate(certificate.issuedAt)} · <span className="font-mono">{certificate.certificateNumber}</span>
+                      </p>
+                    </div>
+                    <StatusBadge status={certificate.status} />
+                  </div>
+                  {certificate.status === 'valid' && certificate.certificatePayment?.required && certificate.certificatePayment.status !== 'approved' && (
+                    <CertificatePaymentPanel
+                      certificateType="internship"
+                      certificateId={certificate.id}
+                      payment={certificate.certificatePayment}
+                      onSubmitted={reload}
+                    />
+                  )}
+                  {canDownload && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        icon={Download}
+                        size="sm"
+                        onClick={() => download(certificate)}
+                        loading={downloading === certificate.enrollmentId}
+                      >
+                        Download Certificate (PDF)
+                      </Button>
+                      <a href={certificate.verificationPath} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-line bg-white px-3 text-sm font-semibold hover:bg-primary-50">
+                        <ExternalLink className="size-4" /> Verify
+                      </a>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
       {c && c.status === 'valid' ? (
         <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
           <div className="space-y-4">
+            {c.feeWaived && <Alert tone="success">Your certificate fee was included because this certificate was issued during an active subscription.</Alert>}
             {data.certificatePayment?.required && data.certificatePayment.status !== 'approved' ? (
-              <CertificatePaymentPanel certificateType="internship" certificateId={c.id} payment={data.certificatePayment} onSubmitted={reload} />
+              <>
+                {!data.voucherApplied && data.availableVouchers?.length > 0 && (
+                  <Card className="border-success/30 bg-success-light/30">
+                    <h2 className="font-semibold">Have a live-course voucher?</h2>
+                    <p className="mt-1 text-sm text-muted">A one-time voucher from a completed, paid live course can cover this internship certificate fee. You can also find your code in My Courses.</p>
+                    <form onSubmit={redeemVoucher} className="mt-4 flex flex-wrap items-end gap-3">
+                      <label className="min-w-60 flex-1 text-sm font-medium">
+                        Voucher code
+                        <input value={voucherCode} onChange={(event) => setVoucherCode(event.target.value)} required maxLength={32} placeholder="Paste your course-completion voucher" className="mt-1.5 h-11 w-full rounded-[10px] border border-line bg-white px-3 font-mono text-sm focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/15" />
+                      </label>
+                      <Button type="submit" loading={redeemingVoucher}>Apply voucher</Button>
+                    </form>
+                    {voucherError && <p role="alert" className="mt-2 text-sm text-danger">{voucherError}</p>}
+                    <ul className="mt-3 space-y-1 text-xs text-muted">
+                      {data.availableVouchers.map((voucher) => <li key={voucher.code}>{voucher.courseTitle}: <code className="font-mono font-semibold text-ink">{voucher.code}</code></li>)}
+                    </ul>
+                  </Card>
+                )}
+                <CertificatePaymentPanel certificateType="internship" certificateId={c.id} payment={data.certificatePayment} onSubmitted={reload} />
+              </>
             ) : (
               <>
                 <CertificatePreview certificate={c} />
                 <div className="flex flex-wrap justify-center gap-3">
-                  <Button icon={Download} size="lg" onClick={download} loading={downloading}>Download Certificate (PDF)</Button>
+                  <Button icon={Download} size="lg" onClick={() => download(c)} loading={downloading === c.enrollmentId}>Download Certificate (PDF)</Button>
                   <a href={c.verificationPath} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-white px-5 text-sm font-semibold hover:bg-primary-50"><ExternalLink className="size-4" /> Public verification page</a>
                 </div>
               </>

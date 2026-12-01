@@ -17,6 +17,7 @@ import {
   InternshipApplication,
   InternshipEnrollment,
   InternshipReviewerAssignment,
+  Subscription,
   TaskSubmission,
   TaskAssessment,
 } from '../src/models/index.js';
@@ -43,13 +44,26 @@ export const app = createApp();
 let counter = 0;
 export async function createUser(role = 'student', overrides = {}) {
   counter += 1;
-  return User.create({
-    name: overrides.name || `${role} user ${counter}`,
-    email: overrides.email || `${role}${counter}-${Date.now()}@example.com`,
+  const { withSubscription = role === 'student', subscriptionPlan = 'standard', ...userOverrides } = overrides;
+  const user = await User.create({
+    name: userOverrides.name || `${role} user ${counter}`,
+    email: userOverrides.email || `${role}${counter}-${Date.now()}@example.com`,
     role,
-    passwordHash: await hashPassword(overrides.password || PASSWORD),
-    accountStatus: overrides.accountStatus || 'active',
+    passwordHash: await hashPassword(userOverrides.password || PASSWORD),
+    accountStatus: userOverrides.accountStatus || 'active',
   });
+  if (withSubscription) {
+    const startsAt = new Date();
+    await Subscription.create({
+      userId: user.id,
+      plan: subscriptionPlan,
+      status: 'active',
+      feeAmount: subscriptionPlan === 'premium' ? 50000 : subscriptionPlan === 'standard' ? 30000 : 15000,
+      startsAt,
+      endsAt: DateTime.fromJSDate(startsAt).plus({ months: 6 }).toJSDate(),
+    });
+  }
+  return user;
 }
 
 /** A supertest agent that keeps cookies and sends the CSRF header automatically. */

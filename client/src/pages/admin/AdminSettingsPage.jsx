@@ -29,7 +29,6 @@ export default function AdminSettingsPage() {
     }
   };
   const e = (path) => path.split('.').reduce((o, k) => o?.[k], errors)?.message;
-
   return (
     <form onSubmit={handleSubmit(save)} className="space-y-6" noValidate>
       <PageHeader title="Settings" description="Public site information. Nothing is shown publicly until you enter it." actions={<Button type="submit" loading={isSubmitting}>Save settings</Button>} />

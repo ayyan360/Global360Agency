@@ -4,8 +4,11 @@ export class Session extends Model {}
 export class Course extends Model {}
 export class CourseModule extends Model {}
 export class Lesson extends Model {}
+export class CourseLiveSession extends Model {}
 export class CourseEnrollment extends Model {}
 export class CourseCertificate extends Model {}
+export class CourseCompletionVoucher extends Model {}
+export class Subscription extends Model {}
 export class LessonProgress extends Model {}
 export class Review extends Model {}
 export class Wishlist extends Model {}
@@ -29,6 +32,19 @@ export function initLearningModels(sequelize) {
     { sequelize, modelName: 'Session', tableName: 'sessions', updatedAt: false }
   );
 
+  Subscription.init(
+    {
+      id: uuidPk,
+      userId: { type: DataTypes.UUID, allowNull: false },
+      plan: { type: DataTypes.ENUM('basic', 'standard', 'premium'), allowNull: false },
+      status: { type: DataTypes.ENUM('pending', 'active', 'expired', 'rejected'), allowNull: false, defaultValue: 'pending' },
+      feeAmount: { type: DataTypes.INTEGER, allowNull: false },
+      startsAt: DataTypes.DATE,
+      endsAt: DataTypes.DATE,
+    },
+    { sequelize, modelName: 'Subscription', tableName: 'subscriptions' }
+  );
+
   Course.init(
     {
       id: uuidPk,
@@ -45,6 +61,8 @@ export function initLearningModels(sequelize) {
       requirements: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
       language: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'English' },
       isFree: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+      videoCourseFee: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      liveCourseFee: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       certificateFee: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       isSample: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       curriculumLocked: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
@@ -78,11 +96,27 @@ export function initLearningModels(sequelize) {
     { sequelize, modelName: 'Lesson', tableName: 'lessons' }
   );
 
+  CourseLiveSession.init(
+    {
+      id: uuidPk,
+      courseId: { type: DataTypes.UUID, allowNull: false },
+      title: { type: DataTypes.STRING(160), allowNull: false },
+      startsAt: { type: DataTypes.DATE, allowNull: false },
+      durationMinutes: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 60 },
+      meetingUrl: { type: DataTypes.STRING(500), allowNull: false },
+      position: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    },
+    { sequelize, modelName: 'CourseLiveSession', tableName: 'course_live_sessions' }
+  );
+
   CourseEnrollment.init(
     {
       id: uuidPk,
       userId: { type: DataTypes.UUID, allowNull: false },
       courseId: { type: DataTypes.UUID, allowNull: false },
+      courseFeeAmount: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      learningMode: { type: DataTypes.ENUM('video', 'live'), allowNull: false, defaultValue: 'video' },
+      paymentStatus: { type: DataTypes.ENUM('not_required', 'pending', 'approved'), allowNull: false, defaultValue: 'not_required' },
       status: { type: DataTypes.ENUM('active', 'completed', 'cancelled'), allowNull: false, defaultValue: 'active' },
       enrolledAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
       completedAt: DataTypes.DATE,
@@ -98,9 +132,22 @@ export function initLearningModels(sequelize) {
       recipientName: { type: DataTypes.STRING(120), allowNull: false },
       courseTitle: { type: DataTypes.STRING(160), allowNull: false },
       completionDate: { type: DataTypes.DATE, allowNull: false },
+      feeWaived: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       issuedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     },
     { sequelize, modelName: 'CourseCertificate', tableName: 'course_certificates' }
+  );
+
+  CourseCompletionVoucher.init(
+    {
+      id: uuidPk,
+      courseEnrollmentId: { type: DataTypes.UUID, allowNull: false, unique: true },
+      userId: { type: DataTypes.UUID, allowNull: false },
+      code: { type: DataTypes.STRING(32), allowNull: false, unique: true },
+      redeemedAt: DataTypes.DATE,
+      internshipCertificateId: { type: DataTypes.UUID, unique: true },
+    },
+    { sequelize, modelName: 'CourseCompletionVoucher', tableName: 'course_completion_vouchers' }
   );
 
   LessonProgress.init(
@@ -141,8 +188,12 @@ export function initLearningModels(sequelize) {
       id: uuidPk,
       userId: { type: DataTypes.UUID, allowNull: false },
       certificateType: { type: DataTypes.ENUM('course', 'internship'), allowNull: false },
+      paymentPurpose: { type: DataTypes.ENUM('certificate', 'course_enrollment', 'subscription', 'internship_access'), allowNull: false, defaultValue: 'certificate' },
       courseCertificateId: { type: DataTypes.UUID, unique: true },
       internshipCertificateId: { type: DataTypes.UUID, unique: true },
+      courseEnrollmentId: { type: DataTypes.UUID, unique: true },
+      subscriptionId: { type: DataTypes.UUID, unique: true },
+      internshipProgramId: DataTypes.UUID,
       receiptStorageKey: { type: DataTypes.STRING(500), allowNull: false },
       receiptMimeType: { type: DataTypes.STRING(80), allowNull: false },
       receiptSizeBytes: { type: DataTypes.INTEGER, allowNull: false },

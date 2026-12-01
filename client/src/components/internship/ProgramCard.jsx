@@ -22,6 +22,9 @@ export function ProgramCard({ program }) {
         </Link>
       </h3>
       <p className="mt-1 line-clamp-2 text-sm text-muted">{program.shortDescription}</p>
+      <p className="mt-2 text-xs font-medium text-primary">
+        {Number(program.accessFee) > 0 ? `PKR ${Number(program.accessFee).toLocaleString()} standalone · Standard/Premium included` : 'Free access'}
+      </p>
       <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted">
         <CalendarDays className="size-3.5 text-primary" aria-hidden="true" />
         {formatDate(program.startDate)} – {formatDate(program.endDate)}

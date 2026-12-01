@@ -2,7 +2,7 @@
 
 ## What this project is
 
-Global360 is a full-stack learning platform with a free internship management system. It combines a public website and course catalog, student learning dashboards, and an end-to-end internship workflow for applications, scheduled tasks, reviews, scoring, and certificates.
+Global360 is a full-stack learning platform with six-month learning subscriptions, self-paced video courses, live tutoring, and practical internships. It combines a public website and course catalog, student learning dashboards, and an end-to-end internship workflow for applications, scheduled tasks, reviews, scoring, and certificates.
 
 The repository is an npm-workspaces monorepo:
 
@@ -25,9 +25,9 @@ The repository is an npm-workspaces monorepo:
 
 - Register and sign in, update account profile details, and change passwords.
 - View a personalized dashboard with learning activity and database-derived statistics.
-- Enroll in published free courses, maintain a wishlist, view course progress, and continue lessons. Lesson completion is persisted and safe to repeat.
+- Subscriptions are optional six-month bundles: Basic includes video courses; Standard includes video courses and internships; Premium includes video and live courses plus internships. Learners can also pay standalone fees; items with no access fee are free. Paid access starts after payment approval. Maintain a wishlist, view progress and track certificate fees.
 - Submit course reviews when eligible and download a course certificate where available.
-- Apply to internship programs, view application status, and withdraw an application while its status permits.
+- Apply to internship programs with Standard/Premium access, an approved standalone pass, or free access when no pass fee is set. View application status and withdraw an application while its status permits.
 - For an active internship, see the dashboard, weekly task calendar, available task details, submission history, deadlines, reviewer feedback, progress, and certificate eligibility.
 - Submit task work as text, repository/live URLs, and permitted files; resubmit when a reviewer requests changes.
 - Receive in-app notifications and manage profile information.
@@ -60,15 +60,16 @@ The repository is an npm-workspaces monorepo:
 ### Course learning
 
 1. Public course pages load only published catalog content from the API.
-2. A signed-in user enrolls in a published free course. The server prevents duplicate enrollment.
+2. A signed-in user chooses video or live learning for a published course. A subscription includes its eligible access; otherwise a configured fee requires standalone payment approval, and a zero-fee option is free. The server prevents duplicate enrollment.
 3. The learner opens lessons. Preview lessons can be public; other lessons require the appropriate enrollment or staff access.
 4. Lesson progress is stored by the server and reflected in the learner dashboard and progress pages.
-5. Course managers create and organize courses, modules, and lessons. Instructors are restricted to their own courses.
+5. After completing all lessons, certificate fees are waived when the certificate is issued during an active subscription; otherwise the learner pays the displayed fee. Eligible completed live-course learners receive a one-time voucher for an internship certificate.
+6. Course managers configure live-course and certificate fees, schedule classes and add Google Meet links. Instructors are restricted to their own courses.
 
 ### Internship participation
 
-1. An administrator configures and publishes an internship program, its application window, policies, schedule, and task plan.
-2. A student submits an application. Staff review it and record a decision with optional public feedback and internal notes.
+1. An administrator configures and publishes an internship program, its application window, standalone access and certificate fees, policies, schedule, and task plan.
+2. A student with Standard/Premium access, an approved standalone pass, or a program with no access fee submits an application. Active Standard/Premium subscribers are automatically approved and enrolled; staff review other applications and record a decision with optional public feedback and internal notes.
 3. Approval creates the participant's enrollment. Tasks follow the program's configured calendar, working days, holidays, release times, and due times.
 4. The participant submits work for a released task. The submission may include text, URLs, and validated attachments; versions are retained for review history.
 5. An assigned reviewer or administrator assesses the submission. The decision can approve it, request a revision, or reject it. Finalized assessments are not silently overwritten; an administrator amendment is a distinct audited action.

@@ -192,7 +192,7 @@ export default function LessonPlayerPage() {
             </div>
             {!viewer.isEnrolled && (
               <Alert className="mt-4" tone="info" title="You're watching a free preview">
-                <Link to={`/courses/${data.course.slug}`} className="link">Enrol for free</Link> to unlock every lesson and track your progress.
+                <Link to={`/courses/${data.course.slug}`} className="link">View course access options</Link> to choose free, subscription-included, or standalone access.
               </Alert>
             )}
             {lesson.description && <div className="prose-g360 mt-5 border-t border-line pt-5">{lesson.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div>}

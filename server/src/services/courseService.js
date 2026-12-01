@@ -14,6 +14,7 @@ import { notFound } from '../utils/errors.js';
 import { toLimitOffset, pageMeta, likeTerm } from '../utils/pagination.js';
 import { can } from '../utils/permissions.js';
 import { youtubeThumbnailUrl } from '../utils/youtube.js';
+import { hasSubscriptionAccess } from './subscriptionService.js';
 
 /** SQL fragments for per-course aggregates, computed in the database (never invented). */
 export function firstLessonVideoAttribute(courseAlias = 'Course') {
@@ -44,7 +45,7 @@ const STAT_ATTRS = [
   [sequelize.literal(`(SELECT COUNT(*)::int FROM course_enrollments e WHERE e."courseId" = "Course"."id")`), 'enrollmentCount'],
 ];
 
-const CARD_ATTRS = ['id', 'title', 'slug', 'shortDescription', 'thumbnailUrl', 'category', 'level', 'isFree', 'isSample', 'status', 'publishedAt', 'createdAt'];
+const CARD_ATTRS = ['id', 'title', 'slug', 'shortDescription', 'thumbnailUrl', 'category', 'level', 'isFree', 'videoCourseFee', 'liveCourseFee', 'certificateFee', 'isSample', 'status', 'publishedAt', 'createdAt'];
 
 const SORTS = {
   newest: [['publishedAt', 'DESC NULLS LAST'], ['createdAt', 'DESC']],
@@ -65,6 +66,9 @@ export function serializeCourseCard(course) {
     category: c.category,
     level: c.level,
     isFree: c.isFree,
+    videoCourseFee: c.videoCourseFee,
+    liveCourseFee: c.liveCourseFee,
+    certificateFee: c.certificateFee,
     isSample: c.isSample,
     status: c.status,
     lessonCount: c.lessonCount ?? 0,
@@ -154,6 +158,9 @@ export async function getCourseDetail(slug, user) {
   let completedLessonIds = [];
   let inWishlist = false;
   let myReview = null;
+  let subscriptionAccess = false;
+  const videoSubscriptionAccess = user ? await hasSubscriptionAccess(user.id, 'basic') : false;
+  const liveSubscriptionAccess = user ? await hasSubscriptionAccess(user.id, 'premium') : false;
   if (user) {
     enrollment = await CourseEnrollment.findOne({ where: { userId: user.id, courseId: course.id } });
     if (enrollment && lessonIds.length) {
@@ -165,7 +172,13 @@ export async function getCourseDetail(slug, user) {
     }
     inWishlist = Boolean(await Wishlist.findOne({ where: { userId: user.id, courseId: course.id }, attributes: ['id'] }));
     myReview = await Review.findOne({ where: { userId: user.id, courseId: course.id } });
+    if (enrollment) {
+      subscriptionAccess = await hasSubscriptionAccess(user.id, enrollment.learningMode === 'live' ? 'premium' : 'basic');
+    }
   }
+  const standaloneFee = enrollment?.learningMode === 'live' ? course.liveCourseFee : course.videoCourseFee;
+  const freeAccess = Boolean(enrollment && enrollment.status !== 'cancelled' &&
+    enrollment.paymentStatus === 'not_required' && Number(standaloneFee) <= 0);
 
   const reviews = await Review.findAll({
     where: { courseId: course.id },
@@ -192,6 +205,9 @@ export async function getCourseDetail(slug, user) {
     outcomes: plain.outcomes,
     requirements: plain.requirements,
     language: plain.language,
+    videoCourseFee: course.videoCourseFee,
+    liveCourseFee: course.liveCourseFee,
+    certificateFee: course.certificateFee,
     updatedAt: plain.updatedAt,
     instructor: plain.instructor,
     modules: plain.modules.map((m) => ({
@@ -205,7 +221,18 @@ export async function getCourseDetail(slug, user) {
     related: related.map(serializeCourseCard),
     viewer: {
       isEnrolled: Boolean(enrollment && enrollment.status !== 'cancelled'),
-      enrollment: enrollment ? { id: enrollment.id, status: enrollment.status, enrolledAt: enrollment.enrolledAt } : null,
+      videoSubscriptionAccess,
+      liveSubscriptionAccess,
+      enrollment: enrollment ? {
+        id: enrollment.id,
+        status: enrollment.status,
+        learningMode: enrollment.learningMode,
+        paymentStatus: enrollment.paymentStatus,
+        accessActive: enrollment.paymentStatus === 'approved' || subscriptionAccess || freeAccess,
+        videoSubscriptionAccess,
+        liveSubscriptionAccess,
+        enrolledAt: enrollment.enrolledAt,
+      } : null,
       completedLessons: completedLessonIds.length,
       totalLessons: lessonIds.length,
       progress: lessonIds.length ? Math.round((completedLessonIds.length / lessonIds.length) * 100) : 0,

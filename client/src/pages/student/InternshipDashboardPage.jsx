@@ -9,12 +9,36 @@ import { NoEnrollment } from '../../components/internship/NoEnrollment.jsx';
 import { TrackIcon } from '../../components/internship/ProgramCard.jsx';
 import { DECISION_LABELS } from '../../constants/status.js';
 import { formatDate, formatDateTime, relativeTime } from '../../utils/format.js';
+import { CertificatePaymentPanel } from '../../components/student/CertificatePaymentPanel.jsx';
 
 export default function InternshipDashboardPage() {
   useDocumentTitle('Internship Dashboard');
   const { data, loading, error, reload } = useApi('/student/internship');
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <PageLoader />;
+  if (data.accessLocked) {
+    return (
+      <div className="space-y-5">
+        <h1 className="text-2xl font-bold">Internship access paused</h1>
+        <Alert tone="warning" title="Your subscription has expired">
+          Your internship progress is saved, but tasks and submissions are locked until you renew a Standard or Premium subscription or purchase a standalone pass.
+        </Alert>
+        {data.access?.payment?.required && (
+          <CertificatePaymentPanel
+            certificateType="internship"
+            certificateId={data.access.programId}
+            payment={data.access.payment}
+            receiptEndpoint={`/student/internships/${data.access.programId}/access/payment-receipt`}
+            heading="Restore internship access"
+            paymentLabel="standalone internship access fee"
+            onSubmitted={reload}
+          />
+        )}
+        {!data.access?.payment?.required && <Alert tone="info">A standalone pass is not configured for this program. Choose Standard or Premium to restore access.</Alert>}
+        <ButtonLink to="/student/subscription">View subscription plans</ButtonLink>
+      </div>
+    );
+  }
   if (!data.enrollment) {
     return (
       <div>

@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { resetDatabase, createUser, agentFor, createProgram, createTask, enroll, closeDb, PDF_BYTES } from './helpers.js';
-import { Notification, InternshipTask, InternshipTaskAttachment, AuditLog } from '../src/models/index.js';
+import { resetDatabase, createUser, agentFor, createProgram, createTask, enroll, addAssessed, closeDb, PDF_BYTES, isoDay } from './helpers.js';
+import { Notification, InternshipTask, InternshipTaskAttachment, AuditLog, InternshipCertificate } from '../src/models/index.js';
 import { runAllJobs } from '../src/jobs/index.js';
 
 describe('Admin task scheduling API and background jobs', () => {
@@ -107,5 +107,30 @@ describe('Admin task scheduling API and background jobs', () => {
     const reminders = await Notification.count({ where: { userId: student.id, type: 'deadline_reminder', resourceId: t.id } });
     assert.equal(available, 1);
     assert.equal(reminders, 1);
+  });
+
+  it('automatically issues qualified internship certificates after the program ends while keeping payment required for download', async () => {
+    const ended = await createProgram({
+      startDate: isoDay(-90),
+      endDate: isoDay(-1),
+      certificateFee: 1500,
+    });
+    const learner = await createUser('student', { withSubscription: false });
+    const enrollment = await enroll(learner, ended);
+    const reviewer = await createUser('reviewer');
+    for (let index = 0; index < 5; index += 1) {
+      const availableAt = new Date(Date.now() - (60 - index) * 86400000);
+      const task = await createTask(ended, {
+        availableAt,
+        dueAt: new Date(availableAt.getTime() + 86400000),
+      });
+      await addAssessed(task, enrollment, reviewer, { marks: 10 });
+    }
+
+    const summary = await runAllJobs(new Date());
+    assert.ok(summary.evaluation.qualified >= 1);
+    assert.ok(await InternshipCertificate.findOne({ where: { enrollmentId: enrollment.id } }));
+    const learnerAgent = await agentFor(learner);
+    assert.equal((await learnerAgent.get('/api/student/internship/certificate/download')).status, 403);
   });
 });

@@ -44,14 +44,20 @@ export default function StudentDashboardPage() {
           {courses.length ? (
             <ul className="divide-y divide-line">{courses.map((c) => <CourseProgressRow key={c.enrollmentId} item={c} />)}</ul>
           ) : (
-            <EmptyState icon={BookOpen} title="You haven't enrolled in a course yet" description="Browse the catalog and enrol for free to start tracking your progress." action={<ButtonLink to="/courses">Browse courses</ButtonLink>} className="mt-4" />
+            <EmptyState icon={BookOpen} title="You haven't enrolled in a course yet" description="Choose self-paced video lessons or live tutor-led classes from the course catalog." action={<ButtonLink to="/courses">Browse courses</ButtonLink>} className="mt-4" />
           )}
         </Card>
 
         <div className="space-y-6">
           <Card>
             <SectionHeader title="Internship" className="mb-3" />
-            {internship?.enrollment ? (
+            {internship?.accessLocked ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted">{internship.enrollment.program.title}</p>
+                <p className="text-sm text-warning">Access is paused until you renew a qualifying plan or purchase standalone access.</p>
+                <ButtonLink to="/student/subscription" size="sm">Restore access</ButtonLink>
+              </div>
+            ) : internship?.enrollment ? (
               <div className="space-y-3">
                 <p className="font-semibold">{internship.enrollment.program.title}</p>
                 <StatusBadge status={internship.enrollment.status} />
@@ -67,8 +73,8 @@ export default function StudentDashboardPage() {
             ) : (
               <div className="rounded-xl bg-primary-50 p-4">
                 <Briefcase className="size-6 text-primary" aria-hidden="true" />
-                <p className="mt-2 text-sm font-semibold">Join a free internship</p>
-                <p className="mt-1 text-xs text-muted">Three months of practical tasks with mentor feedback.</p>
+                <p className="mt-2 text-sm font-semibold">Explore internship programs</p>
+                <p className="mt-1 text-xs text-muted">Included with Standard and Premium, or a standalone pass where offered.</p>
                 <ButtonLink to="/internship" size="sm" className="mt-3">Explore programs</ButtonLink>
               </div>
             )}

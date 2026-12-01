@@ -146,7 +146,7 @@ export function samplePrograms(dates) {
       track: 'Web Development',
       shortDescription: 'Build real websites and full-stack features through daily practical tasks over twelve weeks.',
       description:
-        'A free, fully online internship for aspiring web developers. Over twelve weeks you will complete practical tasks every working day — from semantic HTML and responsive CSS to React, Node.js APIs and PostgreSQL — and receive feedback from reviewers on your work. You will finish with a capstone project for your portfolio.',
+        'A fully online internship with optional access: free when no access fee is set, included with Standard or Premium, or available through a standalone pass when a fee applies. Over twelve weeks you will complete practical tasks every working day — from semantic HTML and responsive CSS to React, Node.js APIs and PostgreSQL — and receive feedback from reviewers on your work. You will finish with a capstone project for your portfolio. A certificate fee may apply if you qualify; check the program details.',
       startDate: iso(dates.upcoming.start),
       endDate: iso(dates.upcoming.end),
       applicationOpenAt: dates.today.minus({ days: 7 }).toUTC().toJSDate(),
@@ -167,7 +167,7 @@ export function samplePrograms(dates) {
       track: 'Data Science',
       shortDescription: 'Analyse real datasets with Python, pandas and SQL, and communicate clear insights.',
       description:
-        'A free online internship for aspiring data analysts. Each working day brings a practical task — cleaning data, exploring it, visualizing results and building simple models — reviewed by mentors who give actionable feedback. You will finish with an end-to-end capstone analysis.',
+        'An online internship with optional access: free when no access fee is set, included with Standard or Premium, or available through a standalone pass when a fee applies. Each working day brings a practical task — cleaning data, exploring it, visualizing results and building simple models — reviewed by mentors who give actionable feedback. You will finish with an end-to-end capstone analysis. A certificate fee may apply if you qualify; check the program details.',
       startDate: iso(dates.running.start),
       endDate: iso(dates.running.end),
       applicationOpenAt: dates.running.start.minus({ weeks: 5 }).toUTC().toJSDate(),
@@ -188,7 +188,7 @@ export function samplePrograms(dates) {
       track: 'UI/UX Design',
       shortDescription: 'Research, wireframe, prototype and test user-centred designs with mentor feedback.',
       description:
-        'A free online internship for aspiring product designers. You will practise the full design process — research, information architecture, wireframes, visual design, prototyping and usability testing — through daily tasks and weekly deliverables, ending with a portfolio case study.',
+        'An online internship with optional access: free when no access fee is set, included with Standard or Premium, or available through a standalone pass when a fee applies. You will practise the full design process — research, information architecture, wireframes, visual design, prototyping and usability testing — through daily tasks and weekly deliverables, ending with a portfolio case study. A certificate fee may apply if you qualify; check the program details.',
       startDate: iso(dates.design.start),
       endDate: iso(dates.design.end),
       applicationOpenAt: dates.today.minus({ days: 3 }).toUTC().toJSDate(),

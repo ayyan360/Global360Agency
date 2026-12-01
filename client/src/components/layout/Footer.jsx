@@ -14,9 +14,9 @@ const SOCIAL = [
 ];
 
 const COLUMNS = [
-  { title: 'Quick Links', links: [['/', 'Home'], ['/courses', 'Courses'], ['/internship', 'Internship'], ['/about', 'About'], ['/contact', 'Contact']] },
+  { title: 'Quick Links', links: [['/', 'Home'], ['/courses', 'Courses'], ['/course-outlines', 'Course Outlines'], ['/internship', 'Internship'], ['/plans', 'Subscription Plans'], ['/about', 'About'], ['/contact', 'Contact']] },
   { title: 'Courses', links: [['/courses?category=Web+Development', 'Web Development'], ['/courses?category=Data+Science', 'Data Science'], ['/courses?category=Design', 'Design'], ['/courses?category=Marketing', 'Marketing'], ['/courses', 'All courses']] },
-  { title: 'Internship', links: [['/internship', 'Free Internship'], ['/internship#how-it-works', 'How it works'], ['/internship#tracks', 'Tracks'], ['/verify-certificate', 'Verify a certificate']] },
+  { title: 'Internship', links: [['/internship', 'Internship Programs'], ['/internship#how-it-works', 'How it works'], ['/internship#tracks', 'Tracks'], ['/verify-certificate', 'Verify a certificate']] },
   { title: 'Support', links: [['/contact', 'Help & Contact'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms of Service']] },
 ];
 

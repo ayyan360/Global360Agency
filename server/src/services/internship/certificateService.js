@@ -21,6 +21,8 @@ import { notFound, forbidden, badRequest, conflict } from '../../utils/errors.js
 import { logger } from '../../utils/logger.js';
 import { programPolicy } from './policy.js';
 import { assertCertificatePaymentApproved } from '../certificatePaymentService.js';
+import { voucherRedemptionForCertificate } from '../courseVoucherService.js';
+import { hasSubscriptionAccess } from '../subscriptionService.js';
 
 export function generateCertificateNumber(date = new Date()) {
   // e.g. G360-2026-7F3K9QX2 — unguessable, human-readable (no 0/O/1/I).
@@ -81,6 +83,7 @@ export async function evaluateEnrollment(enrollmentId, { actorId = null, ip = nu
             endDate: enrollment.endDate,
             completionDate,
             finalScore: results.finalScore,
+            feeWaived: await hasSubscriptionAccess(enrollment.userId, 'basic', { now, transaction }),
             issuedAt: now,
             status: 'valid',
           },
@@ -208,7 +211,8 @@ export async function getCertificatePdfForUser(user, { enrollmentId } = {}) {
   if (!certificate) throw notFound('No certificate has been issued for this internship.');
   if (certificate.status !== 'valid') throw forbidden('This certificate has been revoked.');
   const program = await InternshipProgram.findByPk(enrollment.programId, { attributes: ['certificateFee'] });
-  await assertCertificatePaymentApproved({ certificateType: 'internship', certificate, userId: user.id, fee: program.certificateFee });
+  const voucher = await voucherRedemptionForCertificate(certificate.id, enrollment.userId);
+  if (!voucher) await assertCertificatePaymentApproved({ certificateType: 'internship', certificate, userId: user.id, fee: certificate.feeWaived ? 0 : program.certificateFee });
   const pdf = await ensureCertificatePdf(certificate);
   return { certificate, pdf };
 }
@@ -221,7 +225,7 @@ export async function verifyCertificate(certificateNumber) {
     if (!cert) return { valid: false, status: 'not_found', certificateNumber: normalized };
     const enrollment = await CourseEnrollment.findByPk(cert.enrollmentId);
     const course = enrollment ? await Course.findByPk(enrollment.courseId, { attributes: ['certificateFee'] }) : null;
-    if (Number(course?.certificateFee || 0) > 0) {
+    if (!cert.feeWaived && Number(course?.certificateFee || 0) > 0) {
       const payment = await CertificatePaymentRequest.findOne({ where: { courseCertificateId: cert.id, status: 'approved' }, attributes: ['id'] });
       if (!payment) return { valid: false, status: 'not_found', certificateNumber: normalized };
     }
@@ -241,9 +245,10 @@ export async function verifyCertificate(certificateNumber) {
   if (!cert) return { valid: false, status: 'not_found', certificateNumber: normalized };
   const enrollment = await InternshipEnrollment.findByPk(cert.enrollmentId);
   const program = enrollment ? await InternshipProgram.findByPk(enrollment.programId, { attributes: ['certificateFee'] }) : null;
-  if (Number(program?.certificateFee || 0) > 0) {
+  if (!cert.feeWaived && Number(program?.certificateFee || 0) > 0) {
     const payment = await CertificatePaymentRequest.findOne({ where: { internshipCertificateId: cert.id, status: 'approved' }, attributes: ['id'] });
-    if (!payment) return { valid: false, status: 'not_found', certificateNumber: normalized };
+    const voucher = await voucherRedemptionForCertificate(cert.id, enrollment.userId);
+    if (!payment && !voucher) return { valid: false, status: 'not_found', certificateNumber: normalized };
   }
   return {
     valid: cert.status === 'valid',

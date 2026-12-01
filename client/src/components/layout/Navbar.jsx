@@ -10,7 +10,9 @@ import { UserMenu } from './UserMenu.jsx';
 const LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/courses', label: 'Courses' },
+  { to: '/course-outlines', label: 'Outlines' },
   { to: '/internship', label: 'Internship' },
+  { to: '/plans', label: 'Plans' },
   { to: '/about', label: 'About' },
   { to: '/contact', label: 'Contact' },
 ];

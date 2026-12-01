@@ -12,6 +12,7 @@ import { notify } from '../notificationService.js';
 import { audit } from '../auditService.js';
 import { applicationWindow } from './programService.js';
 import { hasProgramStarted } from './scheduleService.js';
+import { assertInternshipAccess, hasSubscriptionAccess } from '../subscriptionService.js';
 
 export const APPLICATION_TRANSITIONS = {
   pending: ['under_review', 'approved', 'rejected', 'waitlisted'],
@@ -32,6 +33,7 @@ export async function submitApplication(user, programId, data) {
   if (user.role !== 'student') throw forbidden('Only student accounts can apply for internships.');
   const program = await InternshipProgram.findByPk(programId);
   if (!program || program.status !== 'published') throw notFound('Internship program not found.');
+  await assertInternshipAccess(user.id, programId);
   const window = applicationWindow(program);
   if (!window.isOpen) {
     throw badRequest(window.state === 'not_yet_open' ? 'Applications for this program are not open yet.' : 'Applications for this program are closed.', { code: 'APPLICATIONS_CLOSED' });
@@ -43,6 +45,18 @@ export async function submitApplication(user, programId, data) {
 
   try {
     return await sequelize.transaction(async (transaction) => {
+      const lockedProgram = await InternshipProgram.findByPk(programId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!lockedProgram || lockedProgram.status !== 'published') throw notFound('Internship program not found.');
+      const lockedWindow = applicationWindow(lockedProgram);
+      if (!lockedWindow.isOpen) {
+        throw badRequest(lockedWindow.state === 'not_yet_open' ? 'Applications for this program are not open yet.' : 'Applications for this program are closed.', { code: 'APPLICATIONS_CLOSED' });
+      }
+
+      const autoApproved = await hasSubscriptionAccess(user.id, 'standard', { transaction });
+      const now = new Date();
       const application = await InternshipApplication.create(
         {
           userId: user.id,
@@ -55,38 +69,97 @@ export async function submitApplication(user, programId, data) {
           skills: data.skills || null,
           motivation: data.motivation,
           portfolioUrl: data.portfolioUrl || null,
-          status: 'pending',
+          status: autoApproved ? 'approved' : 'pending',
+          ...(autoApproved ? { reviewedAt: now } : {}),
         },
         { transaction }
       );
-      await notify(
-        {
-          userId: user.id,
-          type: 'application_received',
-          title: 'Application received',
-          message: `We received your application for ${program.title}. We'll notify you when it has been reviewed.`,
-          resourceType: 'InternshipApplication',
-          resourceId: application.id,
-          link: '/student/internship',
-          dedupeKey: `application-received:${application.id}`,
-        },
-        { transaction }
-      );
-      const admins = await User.findAll({ where: { role: 'admin', accountStatus: 'active' }, attributes: ['id'], transaction });
-      for (const a of admins) {
-        await notify(
+
+      if (autoApproved) {
+        if (lockedProgram.capacity) {
+          const taken = await InternshipEnrollment.count({
+            where: { programId: lockedProgram.id, status: ACTIVE_ENROLLMENT },
+            transaction,
+          });
+          if (taken >= lockedProgram.capacity) {
+            throw conflict('The program is at capacity.', { code: 'AT_CAPACITY' });
+          }
+        }
+        const enrollment = await InternshipEnrollment.create(
           {
-            userId: a.id,
-            type: 'application_submitted',
-            title: 'New internship application',
-            message: `${data.fullName} applied for ${program.title}.`,
-            resourceType: 'InternshipApplication',
-            resourceId: application.id,
-            link: `/admin/internship-applications/${application.id}`,
-            dedupeKey: `application-submitted:${application.id}`,
+            userId: user.id,
+            programId: lockedProgram.id,
+            applicationId: application.id,
+            startDate: lockedProgram.startDate,
+            endDate: lockedProgram.endDate,
+            status: hasProgramStarted(lockedProgram) ? 'in_progress' : 'approved',
+            enrolledAt: now,
           },
           { transaction }
         );
+        await audit({
+          action: 'application.auto_approved',
+          entityType: 'InternshipApplication',
+          entityId: application.id,
+          metadata: { programId: lockedProgram.id, enrollmentId: enrollment.id, reason: 'active_standard_or_premium_subscription' },
+          transaction,
+        });
+        await notify(
+          {
+            userId: user.id,
+            type: 'application_approved',
+            title: 'Internship application approved',
+            message: `Your active Standard/Premium subscription includes ${lockedProgram.title}. You are enrolled and can open your internship dashboard.`,
+            resourceType: 'InternshipApplication',
+            resourceId: application.id,
+            link: '/student/internship',
+            dedupeKey: `application-approved:${application.id}`,
+          },
+          { transaction }
+        );
+        await notify(
+          {
+            userId: user.id,
+            type: 'enrollment_activated',
+            title: 'Internship enrollment activated',
+            message: `Your internship dashboard for ${lockedProgram.title} is now available. The program starts on ${lockedProgram.startDate}.`,
+            resourceType: 'InternshipEnrollment',
+            resourceId: enrollment.id,
+            link: '/student/internship',
+            dedupeKey: `enrollment-activated:${enrollment.id}`,
+          },
+          { transaction }
+        );
+      } else {
+        await notify(
+          {
+            userId: user.id,
+            type: 'application_received',
+            title: 'Application received',
+            message: `We received your application for ${lockedProgram.title}. We'll notify you when it has been reviewed.`,
+            resourceType: 'InternshipApplication',
+            resourceId: application.id,
+            link: '/student/internship',
+            dedupeKey: `application-received:${application.id}`,
+          },
+          { transaction }
+        );
+        const admins = await User.findAll({ where: { role: 'admin', accountStatus: 'active' }, attributes: ['id'], transaction });
+        for (const a of admins) {
+          await notify(
+            {
+              userId: a.id,
+              type: 'application_submitted',
+              title: 'New internship application',
+              message: `${data.fullName} applied for ${lockedProgram.title}.`,
+              resourceType: 'InternshipApplication',
+              resourceId: application.id,
+              link: `/admin/internship-applications/${application.id}`,
+              dedupeKey: `application-submitted:${application.id}`,
+            },
+            { transaction }
+          );
+        }
       }
       return application;
     });
@@ -103,6 +176,25 @@ export async function listMyApplications(user) {
     order: [['createdAt', 'DESC']],
   });
   return rows.map((a) => ({ ...a.toApplicantJSON(), program: a.program }));
+}
+
+export async function autoApproveSubscriberApplications(user) {
+  if (user.role !== 'student' || !(await hasSubscriptionAccess(user.id, 'standard'))) return;
+  const applications = await InternshipApplication.findAll({
+    where: { userId: user.id, status: ['pending', 'under_review', 'waitlisted'] },
+    attributes: ['id', 'programId'],
+    order: [['createdAt', 'ASC']],
+  });
+  for (const application of applications) {
+    const program = await InternshipProgram.findByPk(application.programId, { attributes: ['status'] });
+    if (!program || program.status !== 'published') continue;
+    try {
+      await decideApplication(null, application.id, { status: 'approved' }, { autoApproved: true });
+    } catch (error) {
+      if (error.code === 'AT_CAPACITY' || error.code === 'INVALID_TRANSITION') continue;
+      throw error;
+    }
+  }
 }
 
 export async function withdrawApplication(user, applicationId) {
@@ -146,7 +238,7 @@ export async function adminGetApplication(id) {
  * Validated status transition. Approval creates the internship enrollment in the same
  * transaction, locking the program row so capacity can't be exceeded by concurrent approvals.
  */
-export async function decideApplication(admin, id, { status, publicFeedback, internalNotes }, { ip } = {}) {
+export async function decideApplication(admin, id, { status, publicFeedback, internalNotes }, { ip, autoApproved = false } = {}) {
   const result = await sequelize.transaction(async (transaction) => {
     const app = await InternshipApplication.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!app) throw notFound('Application not found.');
@@ -159,6 +251,9 @@ export async function decideApplication(admin, id, { status, publicFeedback, int
 
     if (status === 'approved') {
       if (program.status === 'archived') throw badRequest('This program is archived.');
+      if (autoApproved && !(await hasSubscriptionAccess(app.userId, 'standard', { transaction }))) {
+        throw forbidden('An active Standard or Premium subscription is required for automatic approval.');
+      }
       const existing = await InternshipEnrollment.findOne({ where: { userId: app.userId, programId: app.programId }, transaction });
       if (existing) throw conflict('This applicant is already enrolled in the program.', { code: 'ALREADY_ENROLLED' });
       if (program.capacity) {
@@ -185,24 +280,36 @@ export async function decideApplication(admin, id, { status, publicFeedback, int
         status,
         publicFeedback: publicFeedback ?? app.publicFeedback,
         internalNotes: internalNotes ?? app.internalNotes,
-        reviewedBy: admin.id,
+        reviewedBy: autoApproved ? null : admin.id,
         reviewedAt: new Date(),
       },
       { transaction }
     );
 
     await audit({
-      actorId: admin.id,
-      action: `application.${status}`,
+      actorId: autoApproved ? null : admin.id,
+      action: autoApproved ? 'application.auto_approved' : `application.${status}`,
       entityType: 'InternshipApplication',
       entityId: app.id,
-      metadata: { from: previous, to: status, programId: app.programId, enrollmentId: enrollment?.id },
+      metadata: {
+        from: previous,
+        to: status,
+        programId: app.programId,
+        enrollmentId: enrollment?.id,
+        ...(autoApproved ? { reason: 'active_standard_or_premium_subscription' } : {}),
+      },
       ip,
       transaction,
     });
 
     const messages = {
-      approved: ['application_approved', 'Application approved', `Congratulations! You've been accepted into ${program.title}.`],
+      approved: [
+        'application_approved',
+        autoApproved ? 'Automatically enrolled' : 'Application approved',
+        autoApproved
+          ? `Your active Standard/Premium subscription includes ${program.title}. You are enrolled and can open your internship dashboard.`
+          : `Congratulations! You've been accepted into ${program.title}.`,
+      ],
       rejected: ['application_rejected', 'Application update', `Your application for ${program.title} was not successful this time.`],
       waitlisted: ['application_waitlisted', 'Application waitlisted', `Your application for ${program.title} has been placed on the waitlist.`],
       under_review: ['application_under_review', 'Application under review', `Your application for ${program.title} is being reviewed.`],

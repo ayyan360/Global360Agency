@@ -31,6 +31,8 @@ r.patch('/auth/profile', requireAuth, validate({ body: S.profileBody }), auth.up
 r.get('/home', pub.home);
 r.get('/stats', pub.stats);
 r.get('/settings', pub.settings);
+r.get('/course-outlines', pub.listCourseOutlines);
+r.get('/course-outlines/:id/image', validate({ params: z.object({ id: z.string().uuid().or(z.literal('legacy')) }) }), pub.getCourseOutlineImage);
 r.post('/contact', contactLimiter, validate({ body: S.contactBody }), pub.contact);
 r.get('/courses', validate({ query: S.courseListQuery }), pub.listCourses);
 r.get('/courses/categories', pub.categories);
@@ -43,7 +45,12 @@ r.get('/certificates/verify/:certificateNumber', validate({ params: z.object({ c
 // ---------- Learning (authenticated) ----------
 const courseIdParam = z.object({ courseId: uuid });
 const lessonIdParam = z.object({ lessonId: uuid });
-r.post('/courses/:courseId/enroll', requireAuth, validate({ params: courseIdParam }), student.enroll);
+r.post('/courses/:courseId/enroll', requireAuth, validate({ params: courseIdParam, body: S.courseEnrollBody }), student.enroll);
+r.get('/student/subscription', requireAuth, student.subscription);
+r.post('/student/subscriptions', requireAuth, requireRole('student'), validate({ body: S.subscriptionPurchaseBody }), student.purchaseSubscription);
+r.post('/student/subscriptions/:subscriptionId/payment-receipt', requireAuth, uploadLimiter, validate({ params: z.object({ subscriptionId: uuid }) }), certificateReceiptUpload, student.submitSubscriptionPaymentReceipt);
+r.get('/student/internships/:programId/access', requireAuth, validate({ params: z.object({ programId: uuid }) }), student.internshipAccess);
+r.post('/student/internships/:programId/access/payment-receipt', requireAuth, uploadLimiter, validate({ params: z.object({ programId: uuid }) }), certificateReceiptUpload, student.submitInternshipAccessPaymentReceipt);
 r.get('/student/courses/:courseId/certificate/download', requireAuth, validate({ params: courseIdParam }), student.downloadCourseCertificate);
 r.put('/courses/:courseId/review', requireAuth, validate({ params: courseIdParam, body: S.reviewBody }), student.review);
 r.post('/courses/:courseId/wishlist', requireAuth, validate({ params: courseIdParam }), student.toggleWishlist);
@@ -78,7 +85,17 @@ r.post(
 );
 r.get('/student/internship/progress', requireAuth, student.internshipProgress);
 r.get('/student/internship/certificate', requireAuth, student.internshipCertificate);
+r.post('/student/internship/certificate/voucher', requireAuth, validate({ body: S.internshipVoucherBody }), student.redeemInternshipVoucher);
+r.get('/student/internship/certificates/:enrollmentId/download', requireAuth, validate({ params: z.object({ enrollmentId: uuid }) }), student.downloadCertificate);
 r.get('/student/internship/certificate/download', requireAuth, student.downloadCertificate);
+r.post(
+  '/student/course-enrollments/:enrollmentId/payment-receipt',
+  requireAuth,
+  uploadLimiter,
+  validate({ params: z.object({ enrollmentId: uuid }) }),
+  certificateReceiptUpload,
+  student.submitCoursePaymentReceipt
+);
 r.post(
   '/student/certificate-payments/:certificateType/:certificateId/receipt',
   requireAuth,

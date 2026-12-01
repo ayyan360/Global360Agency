@@ -12,6 +12,8 @@ import { AssistantWidget } from './components/assistant/AssistantWidget.jsx';
 const Home = lazy(() => import('./pages/public/HomePage.jsx'));
 const Courses = lazy(() => import('./pages/public/CoursesPage.jsx'));
 const CourseDetail = lazy(() => import('./pages/public/CourseDetailPage.jsx'));
+const CourseOutline = lazy(() => import('./pages/public/CourseOutlinePage.jsx'));
+const SubscriptionPlans = lazy(() => import('./pages/public/SubscriptionPlansPage.jsx'));
 const About = lazy(() => import('./pages/public/AboutPage.jsx'));
 const Contact = lazy(() => import('./pages/public/ContactPage.jsx'));
 const Policy = lazy(() => import('./pages/public/PolicyPage.jsx'));
@@ -38,10 +40,12 @@ const InternshipTasks = lazy(() => import('./pages/student/InternshipTasksPage.j
 const InternshipTaskDetail = lazy(() => import('./pages/student/InternshipTaskDetailPage.jsx'));
 const InternshipProgress = lazy(() => import('./pages/student/InternshipProgressPage.jsx'));
 const InternshipCertificate = lazy(() => import('./pages/student/InternshipCertificatePage.jsx'));
+const Subscription = lazy(() => import('./pages/student/SubscriptionPage.jsx'));
 // Admin
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboardPage.jsx'));
 const AdminCourses = lazy(() => import('./pages/admin/AdminCoursesPage.jsx'));
 const AdminCourseEditor = lazy(() => import('./pages/admin/AdminCourseEditorPage.jsx'));
+const AdminCourseOutlines = lazy(() => import('./pages/admin/AdminCourseOutlinesPage.jsx'));
 const AdminModules = lazy(() => import('./pages/admin/AdminModulesPage.jsx'));
 const AdminLessons = lazy(() => import('./pages/admin/AdminLessonsPage.jsx'));
 const AdminStudents = lazy(() => import('./pages/admin/AdminStudentsPage.jsx'));
@@ -57,12 +61,13 @@ const AdminTasks = lazy(() => import('./pages/admin/AdminTasksPage.jsx'));
 const AdminReviews = lazy(() => import('./pages/admin/AdminReviewsPage.jsx'));
 const AdminReviewDetail = lazy(() => import('./pages/admin/AdminReviewDetailPage.jsx'));
 const AdminCertificates = lazy(() => import('./pages/admin/AdminCertificatesPage.jsx'));
+const AdminPayments = lazy(() => import('./pages/admin/AdminPaymentsPage.jsx'));
 const AdminMessages = lazy(() => import('./pages/admin/AdminMessagesPage.jsx'));
 const AdminReports = lazy(() => import('./pages/admin/AdminReportsPage.jsx'));
 const AdminAuditLog = lazy(() => import('./pages/admin/AdminAuditLogPage.jsx'));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettingsPage.jsx'));
 
-const ADMIN_AREA = ['courses:manage', 'courses:manage-own', 'submissions:review-assigned'];
+const ADMIN_AREA = ['courses:manage', 'courses:manage-own', 'submissions:review-assigned', 'certificates:manage'];
 
 /** Shared pages (notifications) render inside the dashboard shell that matches the user's role. */
 function RoleShell() {
@@ -79,6 +84,9 @@ export default function App() {
             <Route index element={<Home />} />
             <Route path="courses" element={<Courses />} />
             <Route path="courses/:slug" element={<CourseDetail />} />
+            <Route path="course-outlines" element={<CourseOutline />} />
+            <Route path="course-outline" element={<CourseOutline />} />
+            <Route path="plans" element={<SubscriptionPlans />} />
             <Route path="about" element={<About />} />
             <Route path="contact" element={<Contact />} />
             <Route path="privacy" element={<Policy kind="privacy" />} />
@@ -104,6 +112,7 @@ export default function App() {
             <Route path="student" element={<DashboardLayout area="student" />}>
               <Route index element={<StudentDashboard />} />
               <Route path="courses" element={<MyCourses />} />
+              <Route path="subscription" element={<Subscription />} />
               <Route path="progress" element={<LearningProgress />} />
               <Route path="profile" element={<Profile />} />
               <Route path="internship" element={<InternshipDashboard />} />
@@ -125,6 +134,9 @@ export default function App() {
               <Route path="courses" element={<AdminCourses />} />
               <Route path="courses/new" element={<AdminCourseEditor />} />
               <Route path="courses/:id" element={<AdminCourseEditor />} />
+              <Route element={<RequireAuth permissions={['settings:manage']} />}>
+                <Route path="course-outlines" element={<AdminCourseOutlines />} />
+              </Route>
               <Route path="modules" element={<AdminModules />} />
               <Route path="lessons" element={<AdminLessons />} />
               <Route path="students" element={<AdminStudents />} />
@@ -140,7 +152,10 @@ export default function App() {
               <Route path="internship-tasks" element={<AdminTasks />} />
               <Route path="reviews" element={<AdminReviews />} />
               <Route path="reviews/:id" element={<AdminReviewDetail />} />
-              <Route path="certificates" element={<AdminCertificates />} />
+              <Route element={<RequireAuth permissions={['certificates:manage']} />}>
+                <Route path="certificates" element={<AdminCertificates />} />
+                <Route path="payments" element={<AdminPayments />} />
+              </Route>
               <Route path="messages" element={<AdminMessages />} />
               <Route path="reports" element={<AdminReports />} />
               <Route path="audit-log" element={<AdminAuditLog />} />
