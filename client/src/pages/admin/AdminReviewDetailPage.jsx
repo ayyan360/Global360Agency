@@ -130,7 +130,7 @@ export default function AdminReviewDetailPage() {
       <PageHeader
         breadcrumbs={[{ to: '/admin/reviews', label: 'Submission Reviews' }, { label: `${participant.name} — ${task.title}` }]}
         title={task.title}
-        description={<span className="inline-flex flex-wrap items-center gap-2">{participant.name} · {program.title} · Week {task.weekNumber} · <StatusBadge status={submission.status} /></span>}
+        description={<span className="inline-flex flex-wrap items-center gap-2">{participant.name} · {program.title} · Week {task.weekNumber}, slot {task.slotNumber} · <StatusBadge status={submission.status} /></span>}
         actions={submission.status === 'submitted' && submission.isLatest && <Button variant="outline" onClick={startReview}>Mark as under review</Button>}
       />
       {!submission.isLatest && <Alert tone="warning">You are viewing an older version. <Link to={`/admin/reviews/${versions.find((v) => v.status !== 'superseded')?.id}`} className="link">Open the latest version</Link>.</Alert>}

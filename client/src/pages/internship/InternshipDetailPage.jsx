@@ -4,7 +4,7 @@ import { useApi } from '../../hooks/useApi.js';
 import { useDocumentTitle } from '../../hooks/useCommon.js';
 import { Alert, Badge, Breadcrumbs, ButtonLink, ErrorState, PageLoader, StatusBadge } from '../../components/common/ui.jsx';
 import { TrackIcon } from '../../components/internship/ProgramCard.jsx';
-import { formatDate, formatDateTime, WEEKDAYS } from '../../utils/format.js';
+import { formatDateTime, WEEKDAYS } from '../../utils/format.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import NotFoundPage from '../errors/NotFoundPage.jsx';
 
@@ -45,7 +45,7 @@ export default function InternshipDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="grid size-11 place-items-center rounded-xl bg-white text-primary shadow-sm"><TrackIcon track={p.track} /></span>
                 <Badge>{p.track}</Badge>
-                <Badge tone="neutral">{p.durationMonths} months · {p.schedule.totalWeeks} weeks</Badge>
+                <Badge tone="neutral">{p.durationMonths} months · starts on enrollment</Badge>
                 {p.isSample && <Badge tone="outline">Sample program</Badge>}
               </div>
               <h1 className="mt-4 text-3xl font-bold sm:text-4xl">{p.title}</h1>
@@ -53,7 +53,7 @@ export default function InternshipDetailPage() {
             </div>
             <div className="card w-full max-w-sm p-5">
               <dl className="space-y-3 text-sm">
-                <div className="flex justify-between gap-3"><dt className="text-muted">Program dates</dt><dd className="text-right font-medium">{formatDate(p.startDate)} – {formatDate(p.endDate)}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Your schedule</dt><dd className="text-right font-medium">3 months from enrollment</dd></div>
                 {w.closesAt && <div className="flex justify-between gap-3"><dt className="text-muted">Apply by</dt><dd className="text-right font-medium">{formatDateTime(w.closesAt)}</dd></div>}
                 {p.seatsRemaining !== null && <div className="flex justify-between gap-3"><dt className="text-muted">Seats remaining</dt><dd className="font-medium">{p.seatsRemaining}</dd></div>}
                 <div className="flex justify-between gap-3"><dt className="text-muted">Access</dt><dd className="text-right font-semibold text-primary">{accessLabel}</dd></div>
@@ -144,7 +144,7 @@ export default function InternshipDetailPage() {
             </div>
           )}
           <Alert tone="info" icon={Globe}>
-            Deadlines use the program timezone: <b>{p.timezone}</b>. Holidays: {p.schedule.holidays.length ? p.schedule.holidays.map((h) => `${formatDate(h.date)} (${h.name})`).join(', ') : 'none scheduled'}.
+            Deadlines use the program timezone: <b>{p.timezone}</b>. Your task dates and configured holidays are adjusted to your enrollment date.
           </Alert>
         </aside>
       </div>

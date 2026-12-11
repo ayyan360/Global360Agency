@@ -221,6 +221,33 @@ export async function lockCourseCurriculum(user, id, { ip } = {}) {
   });
 }
 
+export async function unlockCourseCurriculum(user, id, { ip } = {}) {
+  return sequelize.transaction(async (transaction) => {
+    const course = await findManagedCourse(user, id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!course.curriculumLocked) return { course, unlocked: false };
+
+    const enrollments = await CourseEnrollment.findAll({ where: { courseId: id }, attributes: ['id'], transaction });
+    const certificatesIssued = enrollments.length
+      ? await CourseCertificate.count({ where: { enrollmentId: enrollments.map((enrollment) => enrollment.id) }, transaction })
+      : 0;
+    if (certificatesIssued) {
+      throw conflict('This course cannot be unlocked after a certificate has been issued.');
+    }
+
+    await course.update({ curriculumLocked: false }, { transaction });
+    await audit({
+      actorId: user.id,
+      action: 'course.curriculum_unlocked',
+      entityType: 'Course',
+      entityId: course.id,
+      metadata: { title: course.title },
+      ip,
+      transaction,
+    });
+    return { course, unlocked: true };
+  });
+}
+
 export async function adminListCourses(user, { search, status, category, page = 1, pageSize = 20 }) {
   const where = { ...courseScope(user) };
   if (status) where.status = status;

@@ -83,11 +83,11 @@ export default function InternshipProgressPage() {
         <div className="p-5 sm:p-6"><SectionHeader title="All tasks" className="mb-0" /></div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-primary-50/70 text-xs uppercase tracking-wide text-muted"><tr><th className="px-5 py-3">Week</th><th className="px-5 py-3">Task</th><th className="px-5 py-3">Date</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Marks</th></tr></thead>
+            <thead className="bg-primary-50/70 text-xs uppercase tracking-wide text-muted"><tr><th className="px-5 py-3">Weekly slot</th><th className="px-5 py-3">Task</th><th className="px-5 py-3">Release date</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Marks</th></tr></thead>
             <tbody className="divide-y divide-line">
               {tasks.map((t) => (
                 <tr key={t.id}>
-                  <td className="px-5 py-3 text-muted">W{t.weekNumber}</td>
+                  <td className="px-5 py-3 text-muted">W{t.weekNumber} · Slot {t.slotNumber}</td>
                   <td className="px-5 py-3"><Link to={`/student/internship/tasks/${t.id}`} className="hover:text-primary">{t.title}</Link>{!t.isRequired && <Badge tone="outline" className="ml-2">Optional</Badge>}</td>
                   <td className="whitespace-nowrap px-5 py-3 text-muted">{formatDate(t.scheduledDate)}</td>
                   <td className="px-5 py-3"><StatusBadge status={t.state} /></td>

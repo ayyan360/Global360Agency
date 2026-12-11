@@ -13,7 +13,7 @@ import { toLimitOffset, pageMeta, likeTerm } from '../../utils/pagination.js';
 import { notify } from '../notificationService.js';
 import { audit } from '../auditService.js';
 import { programPolicy } from './policy.js';
-import { currentWeekNumber, totalWeeks } from './scheduleService.js';
+import { currentWeekNumber, totalWeeks, programForEnrollment } from './scheduleService.js';
 import { loadEnrollmentResults } from './scoringService.js';
 import { getParticipantEnrollment, upcomingDeadlines, todaysTasks } from './taskService.js';
 import { recentFeedback } from './reviewService.js';
@@ -25,6 +25,7 @@ import { getInternshipAccessSummary, hasInternshipAccess } from '../subscription
 
 function enrollmentSummary(enrollment) {
   const p = enrollment.program;
+  const personalProgram = programForEnrollment(p, enrollment);
   const policy = programPolicy(p);
   return {
     id: enrollment.id,
@@ -39,13 +40,13 @@ function enrollmentSummary(enrollment) {
       title: p.title,
       slug: p.slug,
       track: p.track,
-      startDate: p.startDate,
-      endDate: p.endDate,
+      startDate: personalProgram.startDate,
+      endDate: personalProgram.endDate,
       timezone: policy.timezone,
       workingDays: policy.workingDays,
       certificateThreshold: policy.certificateThreshold,
       certificateFee: p.certificateFee,
-      totalWeeks: totalWeeks(p),
+      totalWeeks: totalWeeks(personalProgram),
     },
   };
 }
@@ -68,7 +69,7 @@ export async function participantDashboard(user) {
   return {
     enrollment: enrollmentSummary(enrollment),
     applications,
-    currentWeek: currentWeekNumber(enrollment.program),
+    currentWeek: Math.min(currentWeekNumber(programForEnrollment(enrollment.program, enrollment)), totalWeeks(enrollment.program)),
     results: stripTasks(results),
     upcomingDeadlines: await upcomingDeadlines(enrollment, 5),
     todaysTasks: await todaysTasks(enrollment),
@@ -115,7 +116,7 @@ export async function participantProgress(user) {
     skills: Object.values(skills).sort((a, b) => b.tasks - a.tasks),
     tasks: results.tasks.map((r) => {
       const t = byId.get(r.taskId);
-      return { id: t.id, title: t.title, weekNumber: t.weekNumber, scheduledDate: t.scheduledDate, dueAt: t.dueAt, isRequired: t.isRequired, maxMarks: t.maxMarks, state: r.state, marks: r.marks };
+      return { id: t.id, title: t.title, weekNumber: t.weekNumber, slotNumber: t.slotNumber, scheduledDate: t.scheduledDate, dueAt: t.dueAt, isRequired: t.isRequired, maxMarks: t.maxMarks, state: r.state, marks: r.marks };
     }),
     recentFeedback: await recentFeedback(enrollment.id, 10),
   };
@@ -228,7 +229,7 @@ export async function adminListEnrollments({ programId, status, search, page = 1
       enrolledAt: e.enrolledAt,
       completedAt: e.completedAt,
       participant: e.participant,
-      program: { id: e.program.id, title: e.program.title, track: e.program.track, startDate: e.program.startDate, endDate: e.program.endDate },
+      program: { id: e.program.id, title: e.program.title, track: e.program.track, startDate: e.startDate, endDate: e.endDate },
       certificate: e.certificate,
       completionProgress: results.completionProgress,
       finalScore: results.finalScore,
@@ -257,7 +258,7 @@ export async function adminGetEnrollment(id) {
     participant: enrollment.participant,
     application: enrollment.application ? { id: enrollment.application.id, status: enrollment.application.status, createdAt: enrollment.application.createdAt } : null,
     certificate: enrollment.certificate,
-    results: { ...results, tasks: results.tasks.map((r) => ({ ...r, title: byId.get(r.taskId).title, weekNumber: byId.get(r.taskId).weekNumber, scheduledDate: byId.get(r.taskId).scheduledDate })) },
+    results: { ...results, tasks: results.tasks.map((r) => ({ ...r, title: byId.get(r.taskId).title, weekNumber: byId.get(r.taskId).weekNumber, slotNumber: byId.get(r.taskId).slotNumber, scheduledDate: byId.get(r.taskId).scheduledDate })) },
   };
 }
 
@@ -306,7 +307,7 @@ export async function programReport(programId) {
   const applications = await q(`SELECT status, COUNT(*)::int AS count FROM internship_applications WHERE "programId" = :programId GROUP BY status`);
   const enrollments = await q(`SELECT status, COUNT(*)::int AS count FROM internship_enrollments WHERE "programId" = :programId GROUP BY status`);
   const tasks = await q(`
-    SELECT t.id, t.title, t."weekNumber", t."scheduledDate", t."maxMarks", t."isRequired",
+    SELECT t.id, t.title, t."weekNumber", t."slotNumber", t."scheduledDate", t."maxMarks", t."isRequired",
       COUNT(DISTINCT s."enrollmentId") FILTER (WHERE s.status <> 'superseded')::int AS "submittedBy",
       COUNT(*) FILTER (WHERE s.status IN ('submitted','under_review'))::int AS "pendingReview",
       COUNT(*) FILTER (WHERE s.status = 'approved')::int AS "approved",

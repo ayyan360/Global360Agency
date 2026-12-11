@@ -35,6 +35,7 @@ const DAY_TEMPLATES = [
   { day: 4, label: 'Testing & refinement', marks: 10, kind: 'refine' },
   { day: 5, label: 'Weekly deliverable', marks: 20, kind: 'deliver' },
 ];
+const SLOT_TEMPLATES = DAY_TEMPLATES.filter((template) => ['setup', 'build', 'deliver'].includes(template.kind));
 
 const TRACK_WEEKS = {
   'Web Development': [
@@ -96,11 +97,11 @@ export function taskPlanForTrack(track) {
   const weeks = TRACK_WEEKS[track] || TRACK_WEEKS['Web Development'];
   const plan = [];
   weeks.forEach(([theme, skills], i) => {
-    for (const tmpl of DAY_TEMPLATES) {
+    SLOT_TEMPLATES.forEach((tmpl, slotIndex) => {
       const isCapstoneFinal = i === weeks.length - 1 && tmpl.day === 5;
       plan.push({
         weekNumber: i + 1,
-        scheduledDay: tmpl.day,
+        slotNumber: slotIndex + 1,
         title: isCapstoneFinal ? `Final capstone submission` : `${theme} — ${tmpl.label}`,
         description: isCapstoneFinal
           ? 'Submit your completed capstone project with documentation and a short presentation.'
@@ -119,13 +120,13 @@ export function taskPlanForTrack(track) {
         maxMarks: isCapstoneFinal ? 30 : tmpl.marks,
         isRequired: true,
       });
-    }
+    });
   });
   return plan;
 }
 
 export function weeklyCurriculum(track) {
-  return (TRACK_WEEKS[track] || []).map(([title], i) => ({ week: i + 1, title, summary: `Daily practical tasks on ${title.toLowerCase()}, ending with a weekly deliverable.` }));
+  return (TRACK_WEEKS[track] || []).map(([title], i) => ({ week: i + 1, title, summary: `Three practical task slots on ${title.toLowerCase()}, ending with a weekly deliverable.` }));
 }
 
 export function samplePrograms(dates) {
@@ -188,7 +189,7 @@ export function samplePrograms(dates) {
       track: 'UI/UX Design',
       shortDescription: 'Research, wireframe, prototype and test user-centred designs with mentor feedback.',
       description:
-        'An online internship with optional access: free when no access fee is set, included with Standard or Premium, or available through a standalone pass when a fee applies. You will practise the full design process — research, information architecture, wireframes, visual design, prototyping and usability testing — through daily tasks and weekly deliverables, ending with a portfolio case study. A certificate fee may apply if you qualify; check the program details.',
+        'An online internship with optional access: free when no access fee is set, included with Standard or Premium, or available through a standalone pass when a fee applies. You will practise the full design process — research, information architecture, wireframes, visual design, prototyping and usability testing — through weekly task slots and deliverables, ending with a portfolio case study. A certificate fee may apply if you qualify; check the program details.',
       startDate: iso(dates.design.start),
       endDate: iso(dates.design.end),
       applicationOpenAt: dates.today.minus({ days: 3 }).toUTC().toJSDate(),

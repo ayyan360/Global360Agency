@@ -67,7 +67,7 @@ export function NotificationBell() {
         {unread > 0 && <span className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-white">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (
-        <div className="card absolute right-0 z-50 mt-2 w-[min(92vw,360px)] animate-fade-in overflow-hidden p-0 shadow-[var(--shadow-pop)]">
+        <div className="card fixed inset-x-2 top-16 z-[60] mx-auto max-h-[calc(100dvh-5rem)] w-auto max-w-[360px] animate-fade-in overflow-hidden p-0 shadow-[var(--shadow-pop)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-none sm:w-[min(92vw,360px)] sm:mx-0">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <p className="text-sm font-semibold">Notifications</p>
             {unread > 0 && (
@@ -76,7 +76,7 @@ export function NotificationBell() {
               </button>
             )}
           </div>
-          <ul className="max-h-96 divide-y divide-line overflow-y-auto scrollbar-thin">
+          <ul className="max-h-[calc(100dvh-12rem)] divide-y divide-line overflow-y-auto scrollbar-thin sm:max-h-96">
             {loading && !items.length && <li className="px-4 py-6 text-center text-sm text-muted">Loading…</li>}
             {!loading && !items.length && <li className="px-4 py-8 text-center text-sm text-muted">You're all caught up.</li>}
             {items.map((n) => (

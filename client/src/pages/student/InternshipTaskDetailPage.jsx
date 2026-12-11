@@ -84,13 +84,13 @@ function History({ submissions, timezone }) {
             {s.isLate && <Badge tone="warning">Late</Badge>}
             <span className="ml-auto text-xs text-muted">Submitted {formatDateTime(s.submittedAt, timezone)}</span>
           </div>
-          {s.submissionText && <p className="mt-3 whitespace-pre-line text-sm text-ink/90">{s.submissionText}</p>}
+          {s.submissionText && <p className="mt-3 break-words whitespace-pre-line text-sm text-ink/90">{s.submissionText}</p>}
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
             {s.repositoryUrl && <a href={s.repositoryUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-primary hover:underline"><Github className="size-4" /> Repository <ExternalLink className="size-3" /></a>}
             {s.liveUrl && <a href={s.liveUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-primary hover:underline"><Globe className="size-4" /> Live project <ExternalLink className="size-3" /></a>}
             {s.attachments.map((a) => (
               <a key={a.id} href={apiUrl(`/attachments/${a.id}`)} className="inline-flex items-center gap-1 rounded-lg bg-primary-50 px-2 py-1 text-xs text-primary hover:bg-primary-light">
-                <Paperclip className="size-3.5" /> {a.originalFileName} <span className="text-muted">({formatBytes(a.sizeBytes)})</span>
+                <Paperclip className="size-3.5 shrink-0" /> <span className="min-w-0 break-all">{a.originalFileName}</span> <span className="shrink-0 text-muted">({formatBytes(a.sizeBytes)})</span>
               </a>
             ))}
           </div>
@@ -100,7 +100,7 @@ function History({ submissions, timezone }) {
                 <span className="font-semibold">{DECISION_LABELS[a.decision]}{a.superseded && ' (superseded)'}</span>
                 {a.marksAwarded !== null && <span className="font-semibold">{a.marksAwarded} marks{!a.isFinal && ' (provisional)'}</span>}
               </div>
-              <p className="mt-1 whitespace-pre-line text-ink/80">{a.feedback}</p>
+              <p className="mt-1 break-words whitespace-pre-line text-ink/80">{a.feedback}</p>
               <p className="mt-1 text-xs text-muted">{a.reviewer?.name} · {formatDateTime(a.assessedAt, timezone)}</p>
             </div>
           ))}
@@ -125,45 +125,45 @@ export default function InternshipTaskDetailPage() {
   const latest = submissions?.find((s) => s.status !== 'superseded');
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <Link to="/student/internship/tasks" className="inline-flex items-center gap-1 text-sm text-muted hover:text-primary"><ArrowLeft className="size-4" /> Back to tasks</Link>
       <div>
         <h1 className="text-2xl font-bold">Upload Task</h1>
         <p className="mt-1 text-sm text-muted">Submit your work for this task.</p>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+        <div className="min-w-0 space-y-6">
           <Card>
-            <div className="flex gap-4">
+            <div className="flex min-w-0 gap-4">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-light text-primary"><FileText className="size-5" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 className="text-lg font-semibold">{task.title}</h2>
+                  <h2 className="min-w-0 break-words text-lg font-semibold">{task.title}</h2>
                   <StatusBadge status={task.status} />
                 </div>
-                <p className="mt-1 text-sm text-muted">{task.description}</p>
+                <p className="mt-1 break-words text-sm text-muted">{task.description}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
                   {task.skills.map((s) => <Badge key={s}>{s}</Badge>)}
-                  <span>Week {task.weekNumber}</span>·<span>Due {formatDateTime(task.dueAt, tz)}</span>·<span>Max {task.maxMarks} marks</span>{!task.isRequired && <Badge tone="outline">Optional</Badge>}
+                  <span>Week {task.weekNumber} · Slot {task.slotNumber}</span>·<span>Due {formatDateTime(task.dueAt, tz)}</span>·<span>Max {task.maxMarks} marks</span>{!task.isRequired && <Badge tone="outline">Optional</Badge>}
                 </div>
               </div>
             </div>
             <div className="mt-6 space-y-5 border-t border-line pt-5">
               <section>
                 <h3 className="text-sm font-semibold">Instructions</h3>
-                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted">{task.instructions}</p>
+                <p className="mt-2 break-words whitespace-pre-line text-sm leading-6 text-muted">{task.instructions}</p>
               </section>
               {task.requirements.length > 0 && (
                 <section>
                   <h3 className="text-sm font-semibold">Requirements</h3>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">{task.requirements.map((r) => <li key={r}>{r}</li>)}</ul>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">{task.requirements.map((r) => <li key={r} className="break-words">{r}</li>)}</ul>
                 </section>
               )}
               {task.resources.length > 0 && (
                 <section>
                   <h3 className="text-sm font-semibold">Reference materials</h3>
-                  <ul className="mt-2 space-y-1 text-sm">{task.resources.map((r) => <li key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">{r.label} <ExternalLink className="size-3" /></a></li>)}</ul>
+                  <ul className="mt-2 space-y-1 text-sm">{task.resources.map((r) => <li key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer" className="link inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 break-words">{r.label} <ExternalLink className="size-3 shrink-0" /></a></li>)}</ul>
                 </section>
               )}
               {task.attachment && (
@@ -173,10 +173,10 @@ export default function InternshipTaskDetailPage() {
                     href={apiUrl(`/student/internship/tasks/${task.id}/attachment`)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="link mt-2 inline-flex items-center gap-1 text-sm"
+                    className="link mt-2 inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 break-words text-sm"
                   >
-                    <Paperclip className="size-4" />
-                    {task.attachment.originalFileName} <span className="text-muted">({formatBytes(task.attachment.sizeBytes)})</span>
+                    <Paperclip className="size-4 shrink-0" />
+                    <span className="min-w-0 break-all">{task.attachment.originalFileName}</span> <span className="shrink-0 text-muted">({formatBytes(task.attachment.sizeBytes)})</span>
                   </a>
                 </section>
               )}
@@ -202,12 +202,12 @@ export default function InternshipTaskDetailPage() {
           </Card>
         </div>
 
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <Card>
             <h2 className="font-semibold">Task Guidelines</h2>
             <ul className="mt-3 space-y-2.5">
               {(task.acceptanceCriteria.length ? task.acceptanceCriteria : ['Follow the instructions', 'Explain your approach']).map((c) => (
-                <li key={c} className="flex gap-2 text-sm text-muted"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" /> {c}</li>
+                <li key={c} className="flex gap-2 text-sm text-muted"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" /> <span className="min-w-0 break-words">{c}</span></li>
               ))}
             </ul>
           </Card>

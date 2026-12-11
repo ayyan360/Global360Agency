@@ -146,17 +146,40 @@ export async function createProgram(overrides = {}) {
 }
 
 /** Creates a published task with explicit times (bypassing schedule validation for test setup). */
-export async function createTask(program, { availableAt, dueAt, maxMarks = 10, isRequired = true, status = 'published', title, submissionTypes } = {}) {
+export async function createTask(program, { availableAt, dueAt, maxMarks = 10, isRequired = true, status = 'published', title, submissionTypes, weekNumber: requestedWeek, slotNumber: requestedSlot } = {}) {
   counter += 1;
   const avail = availableAt || new Date(Date.now() - 2 * 86400000);
   const due = dueAt || new Date(avail.getTime() + 86400000);
+  const existing = await InternshipTask.findAll({
+    where: { programId: program.id, status: ['draft', 'published'] },
+    attributes: ['weekNumber', 'slotNumber'],
+  });
+  const occupied = new Map();
+  for (const task of existing) {
+    occupied.set(task.weekNumber, [...(occupied.get(task.weekNumber) || []), task.slotNumber]);
+  }
+  const programWeeks = Math.ceil(
+    (Date.parse(`${program.endDate}T00:00:00Z`) - Date.parse(`${program.startDate}T00:00:00Z`) + 86400000) / (7 * 86400000)
+  );
+  let weekNumber = requestedWeek;
+  let slotNumber = requestedSlot;
+  for (let week = requestedWeek || 1; week <= programWeeks && !slotNumber; week += 1) {
+    const assigned = occupied.get(week) || [];
+    const free = [1, 2, 3].find((slot) => !assigned.includes(slot));
+    if (free) {
+      weekNumber = week;
+      slotNumber = free;
+    }
+  }
+  if (!slotNumber) throw new Error('Test program has no free weekly task slots.');
   return InternshipTask.create({
     programId: program.id,
     title: title || `Task ${counter}`,
     description: 'Task description for tests.',
     instructions: 'Task instructions for tests.',
-    weekNumber: 1,
-    scheduledDay: 1,
+    weekNumber,
+    slotNumber,
+    scheduledDay: slotNumber,
     scheduledDate: DateTime.fromJSDate(avail, { zone: 'utc' }).toISODate(),
     availableAt: avail,
     dueAt: due,

@@ -92,6 +92,24 @@ describe('Certificate eligibility, issuance and verification', () => {
     assert.equal(enrollment.status, 'in_progress');
   });
 
+  it('defers certificate generation while an internship is locked and issues after unlock', async () => {
+    const { program, tasks } = await endedProgramWithTasks(2);
+    const { enrollment } = await participantWithMarks(program, tasks, [10, 10], reviewer);
+    const admin = await agentFor(await createUser('admin'));
+    const locked = await admin.post(`/api/admin/internships/${program.id}/submissions-lock`).send({ locked: true });
+    assert.equal(locked.status, 200);
+
+    const deferred = await evaluateEnrollment(enrollment.id);
+    assert.equal(deferred.results.outcome, 'qualified');
+    assert.equal(deferred.issued, false);
+    assert.equal(await InternshipCertificate.count({ where: { enrollmentId: enrollment.id } }), 0);
+
+    const unlocked = await admin.post(`/api/admin/internships/${program.id}/submissions-lock`).send({ locked: false });
+    assert.equal(unlocked.status, 200);
+    assert.equal(unlocked.body.data.evaluation.issued, 1);
+    assert.equal(await InternshipCertificate.count({ where: { enrollmentId: enrollment.id } }), 1);
+  });
+
   it('does not issue certificates when required tasks are incomplete', async () => {
     const { program, tasks } = await endedProgramWithTasks(5);
     const { enrollment } = await participantWithMarks(program, tasks, [10, 10, 10, null, null], reviewer);

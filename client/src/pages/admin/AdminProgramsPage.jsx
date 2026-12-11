@@ -30,7 +30,7 @@ export default function AdminProgramsPage() {
         onRowClick={(p) => navigate(`/admin/internships/${p.id}`)}
         columns={[
           { key: 'title', header: 'Program', render: (p) => <div><Link to={`/admin/internships/${p.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold hover:text-primary">{p.title}</Link><p className="text-xs text-muted">{p.track}{p.isSample && <Badge tone="outline" className="ml-2">Sample</Badge>}</p></div> },
-          { key: 'dates', header: 'Dates', render: (p) => <span className="whitespace-nowrap text-muted">{formatDate(p.startDate)} – {formatDate(p.endDate)}</span> },
+          { key: 'dates', header: 'Task template dates', render: (p) => <span className="whitespace-nowrap text-muted">{formatDate(p.startDate)} – {formatDate(p.endDate)}</span> },
           { key: 'pendingApplications', header: 'Pending apps' },
           { key: 'activeParticipants', header: 'Active' },
           { key: 'publishedTasks', header: 'Tasks' },

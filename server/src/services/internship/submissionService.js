@@ -3,6 +3,7 @@ import { fileTypeFromBuffer } from 'file-type';
 import { Op } from 'sequelize';
 import {
   sequelize,
+  InternshipProgram,
   InternshipTask,
   InternshipEnrollment,
   InternshipReviewerAssignment,
@@ -18,6 +19,7 @@ import { notify } from '../notificationService.js';
 import { logger } from '../../utils/logger.js';
 import { programPolicy, FILE_TYPE_MIME } from './policy.js';
 import { getParticipantEnrollment, submissionEligibility } from './taskService.js';
+import { taskScheduleForEnrollment } from './scheduleService.js';
 
 /** Absolute upper bound enforced by the upload middleware, regardless of program config. */
 export const HARD_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -89,11 +91,17 @@ export async function createSubmission(user, taskId, body, files = []) {
         order: [['version', 'DESC']],
         transaction,
       });
+      const currentProgram = await InternshipProgram.findByPk(enrollment.programId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!currentProgram) throw notFound('Internship program not found.');
       const latest = versions.find((v) => v.status !== 'superseded') || null;
       const now = new Date();
-      const { canSubmit, reason } = await submissionEligibility({ enrollment, program, task, latest, now });
+      const { canSubmit, reason } = await submissionEligibility({ enrollment, program: currentProgram, task, latest, now });
       if (!canSubmit) throw conflict(reason, { code: 'SUBMISSION_NOT_ALLOWED' });
 
+      const personalTask = taskScheduleForEnrollment(currentProgram, enrollment, task);
       const version = (versions[0]?.version || 0) + 1;
       if (latest && latest.status === 'submitted') {
         await latest.update({ status: 'superseded' }, { transaction });
@@ -111,7 +119,7 @@ export async function createSubmission(user, taskId, body, files = []) {
           repositoryUrl: body.repositoryUrl || null,
           liveUrl: body.liveUrl || null,
           status: 'submitted',
-          isLate: now > new Date(task.dueAt),
+          isLate: now > new Date(personalTask.dueAt),
           submittedAt: now,
         },
         { transaction }

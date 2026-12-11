@@ -1,8 +1,8 @@
 import { Briefcase } from 'lucide-react';
 import { ButtonLink, Card, EmptyState, StatusBadge } from '../common/ui.jsx';
-import { formatDate } from '../../utils/format.js';
 import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { formatDate } from '../../utils/format.js';
 import { useState } from 'react';
 import { ConfirmDialog } from '../common/Modal.jsx';
 
@@ -34,7 +34,7 @@ export function NoEnrollment({ applications = [], onChanged }) {
               <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{a.program?.title}</p>
-                  <p className="text-xs text-muted">Applied {formatDate(a.createdAt)} · {a.program?.track} · starts {formatDate(a.program?.startDate)}</p>
+                  <p className="text-xs text-muted">Applied {formatDate(a.createdAt)} · {a.program?.track} · schedule starts when enrolled</p>
                   {a.publicFeedback && <p className="mt-1 text-sm text-muted">Feedback: {a.publicFeedback}</p>}
                 </div>
                 <StatusBadge status={a.status} />
@@ -49,7 +49,7 @@ export function NoEnrollment({ applications = [], onChanged }) {
       <EmptyState
         icon={Briefcase}
         title={applications.some((a) => ['pending', 'under_review', 'waitlisted'].includes(a.status)) ? 'Your application is being reviewed' : 'You are not enrolled in an internship'}
-        description="Approved participants get a personal internship dashboard with daily tasks, feedback and progress tracking."
+        description="Approved participants get a personal internship dashboard with weekly task slots, feedback and progress tracking."
         action={<ButtonLink to="/internship">Explore internship programs</ButtonLink>}
       />
       <ConfirmDialog open={Boolean(confirmId)} onClose={() => setConfirmId(null)} onConfirm={() => withdraw(confirmId)} title="Withdraw application?" confirmLabel="Withdraw" message="Your application will be withdrawn. This cannot be undone, but you may apply again while applications are open." />

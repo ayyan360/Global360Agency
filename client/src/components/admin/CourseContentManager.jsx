@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Eye, Lock, Pencil, Plus, Trash2, Video } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, Lock, Pencil, Plus, Trash2, Unlock, Video } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Alert, Badge, Button, Checkbox, EmptyState, Input, Textarea } from '../common/ui.jsx';
@@ -151,7 +151,7 @@ export function CourseContentManager({ course, onChanged }) {
   const [lessonModal, setLessonModal] = useState(null); // {moduleId, lesson?}
   const [confirm, setConfirm] = useState(null); // {type, item}
   const [busy, setBusy] = useState(false);
-  const [confirmLock, setConfirmLock] = useState(false);
+  const [confirmLock, setConfirmLock] = useState(null);
   const [locking, setLocking] = useState(false);
   const modules = course.modules || [];
   const isLocked = Boolean(course.curriculumLocked);
@@ -185,13 +185,18 @@ export function CourseContentManager({ course, onChanged }) {
     }
   };
 
-  const lockCurriculum = async () => {
+  const updateCurriculumLock = async () => {
+    const shouldLock = confirmLock === 'lock';
     setLocking(true);
     try {
-      const response = await api.post(`/admin/courses/${course.id}/lock-curriculum`);
-      const count = response.data.data.certificatesIssued;
-      toast.success(`Course curriculum locked. ${count} course certificate${count === 1 ? '' : 's'} automatically issued.`);
-      setConfirmLock(false);
+      const response = await api.post(`/admin/courses/${course.id}/${shouldLock ? 'lock' : 'unlock'}-curriculum`);
+      if (shouldLock) {
+        const count = response.data.data.certificatesIssued;
+        toast.success(`Course curriculum locked. ${count} course certificate${count === 1 ? '' : 's'} automatically issued.`);
+      } else {
+        toast.success('Course curriculum unlocked. It can be edited until it is locked again.');
+      }
+      setConfirmLock(null);
       onChanged();
     } catch (err) {
       toast.error(err.message);
@@ -209,11 +214,12 @@ export function CourseContentManager({ course, onChanged }) {
       {isLocked ? (
         <Alert tone="success" title="Course curriculum locked">
           Modules and lessons can no longer be added, edited, deleted, or reordered. Course certificates are issued automatically when learners complete every lesson.
+          <Button className="ml-3 mt-3" icon={Unlock} size="sm" variant="outline" onClick={() => setConfirmLock('unlock')}>Unlock course curriculum</Button>
         </Alert>
       ) : (
         <Alert tone="warning" title="Lock the curriculum when it is final">
           Locking prevents any further module or lesson changes. Learners who have completed every lesson will receive their certificates automatically.
-          <Button className="ml-3 mt-3" icon={Lock} size="sm" variant="outline" disabled={!lessonCount} onClick={() => setConfirmLock(true)}>Lock course curriculum</Button>
+          <Button className="ml-3 mt-3" icon={Lock} size="sm" variant="outline" disabled={!lessonCount} onClick={() => setConfirmLock('lock')}>Lock course curriculum</Button>
           {!lessonCount && <p className="mt-2 text-xs">Add at least one lesson before locking the curriculum.</p>}
         </Alert>
       )}
@@ -269,13 +275,15 @@ export function CourseContentManager({ course, onChanged }) {
         message={confirm?.type === 'module' ? `"${confirm?.item.title}" and all of its lessons (and learners' progress on them) will be permanently deleted.` : `"${confirm?.item.title}" and learners' progress on it will be permanently deleted.`}
       />
       <ConfirmDialog
-        open={confirmLock}
-        onClose={() => setConfirmLock(false)}
-        onConfirm={lockCurriculum}
+        open={Boolean(confirmLock)}
+        onClose={() => setConfirmLock(null)}
+        onConfirm={updateCurriculumLock}
         loading={locking}
-        title="Lock this course curriculum?"
-        confirmLabel="Lock curriculum"
-        message="This cannot be undone. No modules or lessons can be added, edited, deleted, or reordered after locking. Learners who have completed every lesson will receive a course certificate automatically."
+        title={confirmLock === 'lock' ? 'Lock this course curriculum?' : 'Unlock this course curriculum?'}
+        confirmLabel={confirmLock === 'lock' ? 'Lock curriculum' : 'Unlock curriculum'}
+        message={confirmLock === 'lock'
+          ? 'No modules or lessons can be added, edited, deleted, or reordered after locking. Learners who have completed every lesson will receive a course certificate automatically.'
+          : 'Unlocking re-enables curriculum changes. This is only allowed before any course certificate has been issued.'}
       />
     </div>
   );

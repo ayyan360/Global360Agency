@@ -10,7 +10,6 @@ import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { Alert, Button, ButtonLink, Checkbox, ErrorState, Input, PageLoader, Textarea, StatusBadge } from '../../components/common/ui.jsx';
 import { SeatedLearnerIllustration } from '../../components/common/Illustrations.jsx';
-import { formatDate } from '../../utils/format.js';
 import { CertificatePaymentPanel } from '../../components/student/CertificatePaymentPanel.jsx';
 import NotFoundPage from '../errors/NotFoundPage.jsx';
 
@@ -76,7 +75,7 @@ export default function InternshipApplyPage() {
         <aside className="hidden flex-col justify-between bg-primary-50 p-8 lg:flex">
           <div>
             <h2 className="text-3xl font-bold leading-tight">Your Skills<br />Our Support<br /><span className="text-primary">A Better Future</span></h2>
-            <p className="mt-4 text-sm leading-6 text-muted">Join our internship and take the first step towards a successful career. Approved participants receive daily tasks from Monday to Friday and feedback on every submission.</p>
+            <p className="mt-4 text-sm leading-6 text-muted">Join our internship and take the first step towards a successful career. Approved participants receive 1–3 task slots each week, released on working days, with feedback on every submission.</p>
           </div>
           <SeatedLearnerIllustration className="mt-6 w-full max-w-[340px]" />
         </aside>
@@ -98,7 +97,7 @@ export default function InternshipApplyPage() {
           ) : (
             <>
               <h1 className="text-2xl font-bold">Apply for Internship</h1>
-              <p className="mt-1 text-sm text-muted">Fill in your details to apply for <b className="text-ink">{program.title}</b> ({program.track}), {formatDate(program.startDate)} – {formatDate(program.endDate)}.</p>
+              <p className="mt-1 text-sm text-muted">Fill in your details to apply for <b className="text-ink">{program.title}</b> ({program.track}). If approved, your 3-month schedule starts on your enrollment date.</p>
               {blocked ? (
                 <div className="mt-6 space-y-4">
                   <Alert tone="warning" title="You can't apply right now">{blocked}</Alert>

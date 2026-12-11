@@ -33,13 +33,13 @@ Pagination: `page` (≥1), `pageSize` (1–50, task lists up to 100). Larger val
 | GET | `/home` | – | Featured courses, live stats, programs, public settings |
 | GET | `/stats` | – | Live platform counts |
 | GET | `/settings` | – | Admin-configured public contact/social settings |
-| GET | `/course-outlines` | – | Public course names and image URLs |
-| GET | `/course-outlines/:id/image` | – | Public course-outline image |
+| GET | `/course-outlines` | – | Public course and internship outline names, types and image URLs |
+| GET | `/course-outlines/:id/image` | – | Public course or internship outline image |
 | POST | `/contact` | – (rate limited) | `{ name, email, subject, message }` |
 | GET | `/courses` | – | `search, category, level, minRating, sort(newest|popular|rating|title), page, pageSize` |
 | GET | `/courses/categories` | – | Published categories with counts |
 | GET | `/courses/:slug` | optional | Details, curriculum, reviews, related; `viewer` block when logged in |
-| GET | `/internships` | – | Published programs with application window state |
+| GET | `/internships` | – | Published programs; applications are open while published; participant schedules last three calendar months from enrollment |
 | GET | `/internships/tracks` | – | Tracks with program counts |
 | GET | `/internships/:slug` | optional | Program details, schedule summary, viewer application/enrollment |
 | GET | `/certificates/verify/:certificateNumber` | – | Public verification (holder, program, track, dates, status only) |
@@ -83,12 +83,12 @@ Password reset by email is **not implemented** because no email provider is conf
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/internships/:programId/applications` | Students with Standard/Premium access, an approved standalone pass, or free access when the program has no access fee. Active Standard/Premium members are automatically approved and enrolled (subject to capacity); other applications are reviewed by staff. `{ fullName, phone?, education?, experience?, skills?, motivation, portfolioUrl? }` — email comes from the account |
+| POST | `/internships/:programId/applications` | Students with Standard/Premium access, an approved standalone pass, or free access when the program has no access fee. Active Standard/Premium members are automatically approved and enrolled (subject to capacity); other applications are reviewed by staff. The three-calendar-month schedule begins when enrollment is created/approved. `{ fullName, phone?, education?, experience?, skills?, motivation, portfolioUrl? }` — email comes from the account |
 | GET | `/student/internship/applications` | Own applications (no internal notes) |
 | POST | `/student/internship/applications/:id/withdraw` | Withdraw a pending/under-review/waitlisted application |
 | GET | `/student/internship` | Dashboard: enrollment, current week, results, deadlines, today's tasks, feedback, certificate |
 | POST | `/student/internship/withdraw` | `{ reason? }` withdraw from an active enrollment |
-| GET | `/student/internship/tasks?week=N` | Week calendar (7 days, day types) with participant task states |
+| GET | `/student/internship/tasks?week=N` | Participant-specific week calendar and task dates (7 days, day types) |
 | GET | `/student/internship/tasks/:taskId` | Task details + submission policy + `canSubmit` (403 before release) |
 | GET | `/student/internship/tasks/:taskId/submissions` | Own version history with assessments |
 | POST | `/student/internship/tasks/:taskId/submissions` | `multipart/form-data`: `submissionText`, `repositoryUrl`, `liveUrl`, `files[]` |
@@ -111,9 +111,11 @@ Participant task states: `scheduled`, `available`, `submitted`, `under_review`, 
 
 **Payments** — `GET /certificate-payments?status=pending|approved|rejected&certificateType=course|internship&paymentPurpose=certificate|course_enrollment|subscription|internship_access` · `GET /certificate-payments/:id/receipt` (private image) · `POST /certificate-payments/:id/review` `{ decision: approve|reject, note? }`. Standalone video/live course, internship pass, and certificate fees are configured in the relevant admin editors. A zero access fee means free access without a subscription. Bank transfer instructions are managed in Admin → Settings.
 
-**Courses** (admin: all; instructor: own) — `GET/POST /courses` · `GET/PATCH/DELETE /courses/:id` · `GET /courses/:id/enrollments` · `POST/DELETE /courses/:id/live-sessions` (Google Meet URL + scheduled time) · `POST /courses/:id/modules` · `PUT /courses/:id/modules/order` · `PATCH/DELETE /modules/:id` · `POST /modules/:id/lessons` · `PUT /modules/:id/lessons/order` · `PATCH/DELETE /lessons/:id` · `GET /enrollments`
+**Courses** (admin: all; instructor: own) — `GET/POST /courses` · `GET/PATCH/DELETE /courses/:id` · `GET /courses/:id/enrollments` · `POST /courses/:id/lock-curriculum` (locks edits and issues eligible certificates) · `POST /courses/:id/unlock-curriculum` (only before any certificate is issued) · `POST/DELETE /courses/:id/live-sessions` (Google Meet URL + scheduled time) · `POST /courses/:id/modules` · `PUT /courses/:id/modules/order` · `PATCH/DELETE /modules/:id` · `POST /modules/:id/lessons` · `PUT /modules/:id/lessons/order` · `PATCH/DELETE /lessons/:id` · `GET /enrollments`
 
-**Internship programs** — `GET/POST /internships` · `GET/PATCH/DELETE /internships/:id` (schedule changes with published tasks require `confirmScheduleChange: true`) · `POST /internships/:id/holidays` · `DELETE /internships/:id/holidays/:holidayId` · `POST /internships/:id/reviewers` `{ reviewerId, enrollmentId? }` · `DELETE /internships/:id/reviewers/:assignmentId` · `POST /internships/:id/tasks` · `POST /internships/:id/tasks/generate` `{ plan: [...], publish }` · `GET /internships/:id/task-times?date=` · `POST /internships/:id/evaluate`
+**Internship programs** — `GET/POST /internships` · `GET/PATCH/DELETE /internships/:id` (each enrollment gets its own three-calendar-month schedule; tasks are assigned to weeks and slots, with 1–3 published slots in every week required before program publication; schedule changes with published tasks require `confirmScheduleChange: true`; application date fields are ignored) · `POST /internships/:id/submissions-lock` `{ locked: boolean }` (blocks task submissions and certificate issuance; unlocking re-evaluates eligible completions) · `POST /internships/:id/holidays` · `DELETE /internships/:id/holidays/:holidayId` · `POST /internships/:id/reviewers` `{ reviewerId, enrollmentId? }` · `DELETE /internships/:id/reviewers/:assignmentId` · `POST /internships/:id/tasks` `{ weekNumber, slotNumber, ... }` · `POST /internships/:id/tasks/generate` `{ plan: [{ weekNumber, slotNumber, ... }], publish }` · `GET /internships/:id/task-times?date=` · `POST /internships/:id/evaluate`
+
+Weekly task slots are released on staggered working days in each participant's enrollment-based timeline. Every task is due at the end of its participant's week. Existing tasks are archived when the weekly-slot migration runs; task rows and their submission/review history are retained.
 
 **Applications** — `GET /internship-applications` · `GET /internship-applications/:id` · `POST /internship-applications/:id/decision` `{ status: under_review|approved|rejected|waitlisted, publicFeedback?, internalNotes? }`
 
@@ -127,7 +129,7 @@ Valid transitions: pending → under_review/approved/rejected/waitlisted; under_
 
 **Certificates** — `GET /internship-certificates` · `GET /internship-certificates/:id/download` · `POST /internship-certificates/:id/revoke` `{ reason }`
 
-**Reports, messages, audit, settings** — `GET /internship-reports/:id` · `GET /internship-reports/:id/participants.csv` · `GET /messages` · `PATCH /messages/:id` · `GET /audit-logs` · `GET/PUT /settings` · `POST /course-outlines` (multipart `title` and `file`, PNG/JPEG/WebP, 10 MB max) · `DELETE /course-outlines/:id`
+**Reports, messages, audit, settings** — `GET /internship-reports/:id` · `GET /internship-reports/:id/participants.csv` · `GET /messages` · `PATCH /messages/:id` · `GET /audit-logs` · `GET/PUT /settings` · `POST /course-outlines` (multipart `title`, optional `type=course|internship` (defaults to `course`), and `file`; PNG/JPEG/WebP, 10 MB max) · `DELETE /course-outlines/:id`
 
 ## Rate limits
 

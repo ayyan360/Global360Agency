@@ -136,6 +136,8 @@ describe('Courses and learning', () => {
     assert.equal(locked.status, 200);
     assert.equal(locked.body.data.certificatesIssued, 1);
     assert.equal(await CourseCertificate.count({ where: { enrollmentId: enrollment.id } }), 1);
+    const cannotUnlock = await admin.post(`/api/admin/courses/${web.course.id}/unlock-curriculum`);
+    assert.equal(cannotUnlock.status, 409, 'a course cannot be unlocked after issuing a certificate');
     const download = await a.get(`/api/student/courses/${web.course.id}/certificate/download`).buffer(true).parse((res, cb) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
@@ -168,6 +170,17 @@ describe('Courses and learning', () => {
     assert.equal(locked.body.data.certificatesIssued, 0);
     assert.equal(await CourseCertificate.count({ where: { enrollmentId: enrollment.id } }), 0);
     assert.equal((await learnerAgent.get(`/api/student/courses/${course.id}/certificate/download`)).status, 403);
+  });
+
+  it('allows unlocking a course curriculum before any certificate is issued', async () => {
+    const { course } = await createCourse({ title: 'Reversible Curriculum', lessons: 1 });
+    const admin = await agentFor(await createUser('admin'));
+    assert.equal((await admin.post(`/api/admin/courses/${course.id}/lock-curriculum`)).status, 200);
+    const unlocked = await admin.post(`/api/admin/courses/${course.id}/unlock-curriculum`);
+    assert.equal(unlocked.status, 200);
+    assert.equal(unlocked.body.data.course.curriculumLocked, false);
+    const module = await admin.post(`/api/admin/courses/${course.id}/modules`).send({ title: 'New module after unlock' });
+    assert.equal(module.status, 201);
   });
 
   it('lets course managers complete an enrollment and issue a certificate', async () => {

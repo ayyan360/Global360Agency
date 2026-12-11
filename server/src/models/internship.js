@@ -75,6 +75,7 @@ export function initInternshipModels(sequelize) {
       weeklyCurriculum: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
       status: { type: DataTypes.ENUM(...PROGRAM_STATUSES), allowNull: false, defaultValue: 'draft' },
       isSample: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+      submissionsLocked: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     },
     { sequelize, modelName: 'InternshipProgram', tableName: 'internship_programs' }
   );
@@ -154,6 +155,7 @@ export function initInternshipModels(sequelize) {
       resources: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
       submissionTypes: { type: DataTypes.JSONB, allowNull: false, defaultValue: ['text', 'repository', 'live', 'file'] },
       weekNumber: { type: DataTypes.INTEGER, allowNull: false },
+      slotNumber: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
       scheduledDay: { type: DataTypes.INTEGER, allowNull: false },
       scheduledDate: { type: DataTypes.DATEONLY, allowNull: false },
       availableAt: { type: DataTypes.DATE, allowNull: false },

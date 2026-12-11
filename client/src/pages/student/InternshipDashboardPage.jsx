@@ -58,7 +58,7 @@ export default function InternshipDashboardPage() {
         <div className="space-y-6">
           <div>
             <h1 className="text-2xl font-bold">Internship Dashboard</h1>
-            <p className="mt-1 text-sm text-muted">Complete your daily tasks, track your progress and work towards your certificate.</p>
+            <p className="mt-1 text-sm text-muted">Complete your weekly task slots, track your progress and work towards your certificate.</p>
           </div>
           {e.status === 'approved' && <Alert tone="info" title="Your internship starts soon">The program begins on {formatDate(e.startDate)}. Tasks will appear here on each working day.</Alert>}
           {['withdrawn', 'suspended'].includes(e.status) && <Alert tone="warning" title={`Enrollment ${e.status}`}>{e.statusReason || 'Contact support for details.'}</Alert>}

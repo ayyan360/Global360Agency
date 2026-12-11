@@ -9,7 +9,7 @@ import { DataTable } from '../../components/common/DataTable.jsx';
 import { ConfirmDialog } from '../../components/common/Modal.jsx';
 import { FilterBar, FilterSelect, SearchInput } from '../../components/admin/AdminKit.jsx';
 import { TaskFormModal } from '../../components/admin/TaskFormModal.jsx';
-import { formatDate, formatDateTime, WEEKDAYS_SHORT } from '../../utils/format.js';
+import { formatDateTime } from '../../utils/format.js';
 
 export default function AdminTasksPage() {
   useDocumentTitle('Internship Tasks');
@@ -49,7 +49,7 @@ export default function AdminTasksPage() {
 
   return (
     <div>
-      <PageHeader title="Internship Tasks" description="Create, schedule and publish daily tasks. Use a program's Schedule tab for a calendar view." />
+      <PageHeader title="Internship Tasks" description="Create and publish weekly task slots. Use a program's Schedule tab to manage its 1–3 slots per week." />
       <FilterBar>
         <FilterSelect label="Program" allLabel="Choose" className="w-72" value={programId} onChange={(v) => setQ({ programId: v })} options={(programs || []).map((p) => ({ value: p.id, label: p.title }))} />
         <FilterSelect label="Week" className="w-32" value={String(q.week || '')} onChange={(week) => setQ({ week })} options={Array.from({ length: program?.schedule?.totalWeeks || 12 }, (_, i) => ({ value: String(i + 1), label: `Week ${i + 1}` }))} />
@@ -66,8 +66,8 @@ export default function AdminTasksPage() {
           meta={meta}
           onPage={(page) => setQ({ page }, { resetPage: false })}
           columns={[
-            { key: 'when', header: 'Scheduled', render: (t) => <span className="whitespace-nowrap">W{t.weekNumber} · {WEEKDAYS_SHORT[t.scheduledDay]} {formatDate(t.scheduledDate, { day: 'numeric', month: 'short' })}</span> },
-            { key: 'title', header: 'Task', render: (t) => <div><p className="font-medium">{t.title}</p><p className="text-xs text-muted">Due {formatDateTime(t.dueAt, t.program?.timezone)}</p></div> },
+            { key: 'when', header: 'Weekly slot', render: (t) => <span className="whitespace-nowrap">Week {t.weekNumber} · Slot {t.slotNumber}</span> },
+            { key: 'title', header: 'Task', render: (t) => <div><p className="font-medium">{t.title}</p><p className="text-xs text-muted">Template deadline {formatDateTime(t.dueAt, t.program?.timezone)}</p></div> },
             { key: 'maxMarks', header: 'Marks', render: (t) => <span>{t.maxMarks}{!t.isRequired && <Badge tone="outline" className="ml-1">Optional</Badge>}</span> },
             { key: 'submissionCount', header: 'Submitted by' },
             { key: 'status', header: 'Status', render: (t) => <StatusBadge status={t.status} /> },
@@ -76,10 +76,10 @@ export default function AdminTasksPage() {
               header: 'Actions',
               render: (t) => (
                 <div className="flex justify-end gap-1">
-                  <IconBtn label="Edit" onClick={() => setEditing(t)}><Pencil className="size-4" /></IconBtn>
+                  {t.status !== 'archived' && <IconBtn label="Edit" onClick={() => setEditing(t)}><Pencil className="size-4" /></IconBtn>}
                   {t.status === 'draft' && <IconBtn label="Publish" onClick={() => setStatus(t, 'published')}><Send className="size-4" /></IconBtn>}
                   {t.status !== 'archived' && t.submissionCount > 0 && <IconBtn label="Archive" onClick={() => setStatus(t, 'archived')}><Archive className="size-4" /></IconBtn>}
-                  {t.submissionCount === 0 && <IconBtn label="Delete" danger onClick={() => setConfirm(t)}><Trash2 className="size-4" /></IconBtn>}
+                  {t.status !== 'archived' && t.submissionCount === 0 && <IconBtn label="Delete" danger onClick={() => setConfirm(t)}><Trash2 className="size-4" /></IconBtn>}
                 </div>
               ),
             },

@@ -1,5 +1,6 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { DateTime } from 'luxon';
 import { resetDatabase, createUser, agentFor, createProgram, closeDb } from './helpers.js';
 import { InternshipEnrollment, InternshipApplication, AuditLog, Subscription } from '../src/models/index.js';
 
@@ -41,12 +42,14 @@ describe('Internship applications', () => {
     assert.equal(dup.body.error.code, 'DUPLICATE_APPLICATION');
   });
 
-  it('rejects applications outside the application window', async () => {
-    const closed = await createProgram({ applicationCloseAt: new Date(Date.now() - 1000), applicationOpenAt: new Date(Date.now() - 86400000) });
+  it('keeps applications open for published programs regardless of legacy application dates', async () => {
+    const alwaysOpen = await createProgram({ applicationOpenAt: new Date(Date.now() + 86400000), applicationCloseAt: new Date(Date.now() - 1000) });
     const a = await agentFor(await createUser('student', { withSubscription: false }));
-    const res = await a.post(`/api/internships/${closed.id}/applications`).send(validApplication);
-    assert.equal(res.status, 400);
-    assert.equal(res.body.error.code, 'APPLICATIONS_CLOSED');
+    const publicProgram = await a.get(`/api/internships/${alwaysOpen.slug}`);
+    assert.equal(publicProgram.body.data.applicationWindow.isOpen, true);
+    assert.equal(publicProgram.body.data.applicationWindow.closesAt, null);
+    const res = await a.post(`/api/internships/${alwaysOpen.id}/applications`).send(validApplication);
+    assert.equal(res.status, 201);
   });
 
   it('approves an application and creates exactly one enrollment, transactionally', async () => {
@@ -54,8 +57,8 @@ describe('Internship applications', () => {
     const s = await agentFor(student);
     const app = (await s.post(`/api/internships/${program.id}/applications`).send(validApplication)).body.data;
     const res = await admin.post(`/api/admin/internship-applications/${app.id}/decision`).send({ status: 'approved', internalNotes: 'Strong motivation' });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.data.enrollment.status, 'in_progress', 'program already started');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.enrollment.status, 'in_progress', 'the enrollment timeline starts on approval');
     const again = await admin.post(`/api/admin/internship-applications/${app.id}/decision`).send({ status: 'approved' });
     assert.equal(again.status, 400, 'approved is a final state');
     assert.equal(await InternshipEnrollment.count({ where: { userId: student.id, programId: program.id } }), 1);
@@ -104,6 +107,9 @@ describe('Internship applications', () => {
         where: { userId: student.id, programId: program.id, applicationId: response.body.data.id },
       });
       assert.ok(enrollment, `${plan} subscribers are enrolled without staff review`);
+      const expectedStart = DateTime.fromJSDate(enrollment.enrolledAt, { zone: program.timezone }).startOf('day');
+      assert.equal(enrollment.startDate, expectedStart.toISODate());
+      assert.equal(enrollment.endDate, expectedStart.plus({ months: 3 }).minus({ days: 1 }).toISODate());
       const dashboard = await learner.get('/api/student/internship');
       assert.equal(dashboard.body.data.enrollment.program.id, program.id);
     }

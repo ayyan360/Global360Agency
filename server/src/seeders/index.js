@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Op } from 'sequelize';
+import { DateTime } from 'luxon';
 import {
   sequelize,
   User,
@@ -22,6 +23,7 @@ import { hashPassword } from '../services/authService.js';
 import { slugify } from '../utils/slug.js';
 import { generateTasksFromPlan } from '../services/internship/taskService.js';
 import { evaluateEnrollment } from '../services/internship/certificateService.js';
+import { enrollmentPeriod } from '../services/internship/scheduleService.js';
 import { SAMPLE_COURSES } from './data/courses.js';
 import { programDates, samplePrograms, taskPlanForTrack } from './data/programs.js';
 
@@ -106,7 +108,7 @@ export async function seedPrograms(log = console.log) {
     for (const h of holidays) {
       await InternshipHoliday.findOrCreate({ where: { programId: program.id, date: h.date }, defaults: { programId: program.id, ...h } });
     }
-    if ((await InternshipTask.count({ where: { programId: program.id } })) === 0) {
+    if ((await InternshipTask.count({ where: { programId: program.id, status: ['draft', 'published'] } })) === 0) {
       const { created, skipped } = await generateTasksFromPlan(null, program.id, taskPlanForTrack(program.track), { publish: true });
       log(`  ${created.length} tasks scheduled${skipped.length ? `, ${skipped.length} skipped (non-working days)` : ''}.`);
     }
@@ -172,8 +174,10 @@ async function enrollDirect({ user, program, transaction, status }) {
     },
     { transaction }
   );
+  const enrolledAt = DateTime.fromISO(`${program.startDate}T00:00`, { zone: program.timezone }).toJSDate();
+  const period = enrollmentPeriod(program, enrolledAt);
   const enrollment = await InternshipEnrollment.create(
-    { userId: user.id, programId: program.id, applicationId: application.id, startDate: program.startDate, endDate: program.endDate, status, enrolledAt: new Date(`${program.startDate}T00:00:00Z`) },
+    { userId: user.id, programId: program.id, applicationId: application.id, ...period, status, enrolledAt },
     { transaction }
   );
   return { enrollment, created: true };
