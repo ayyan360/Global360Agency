@@ -25,7 +25,7 @@ export default function AdminReviewsPage() {
       <FilterBar>
         <SearchInput value={q.participant} onChange={(participant) => setQ({ participant })} placeholder="Participant name or email" label="Search participant" />
         <FilterSelect label="Program" className="w-64" value={q.programId} onChange={(programId) => setQ({ programId, taskId: '' })} options={(programs || []).map((p) => ({ value: p.id, label: p.title }))} />
-        {tasks && <FilterSelect label="Task" className="w-64" value={q.taskId} onChange={(taskId) => setQ({ taskId })} options={tasks.map((t) => ({ value: t.id, label: `W${t.weekNumber} · ${t.title}` }))} />}
+        {tasks && <FilterSelect label="Task" className="w-64" value={q.taskId} onChange={(taskId) => setQ({ taskId })} options={tasks.map((t) => ({ value: t.id, label: `W${t.weekNumber} · Slot ${t.slotNumber} · ${t.title}` }))} />}
         <FilterSelect label="Order" allLabel="Oldest first" className="w-44" value={q.sort === 'newest' ? 'newest' : ''} onChange={(v) => setQ({ sort: v || 'oldest' })} options={[{ value: 'newest', label: 'Newest first' }]} />
       </FilterBar>
       <FilterBar className="-mt-1">
@@ -46,7 +46,7 @@ export default function AdminReviewsPage() {
         empty={<div className="py-10 text-center text-sm text-muted"><ListChecks className="mx-auto mb-2 size-8 text-primary" />Nothing to review with these filters.</div>}
         columns={[
           { key: 'participant', header: 'Participant', render: (s) => <div><Link to={`/admin/reviews/${s.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold hover:text-primary">{s.participant.name}</Link><p className="text-xs text-muted">{s.program.title}</p></div> },
-          { key: 'task', header: 'Task', render: (s) => <div><p>{s.task.title}</p><p className="text-xs text-muted">Week {s.task.weekNumber} · max {s.task.maxMarks}</p></div> },
+          { key: 'task', header: 'Task', render: (s) => <div><p>{s.task.title}</p><p className="text-xs text-muted">Week {s.task.weekNumber} · Slot {s.task.slotNumber} · max {s.task.maxMarks}</p></div> },
           { key: 'version', header: 'Version', render: (s) => <span>v{s.version}{s.isLate && <Badge tone="warning" className="ml-1">Late</Badge>}</span> },
           { key: 'submittedAt', header: 'Submitted', render: (s) => <span title={formatDateTime(s.submittedAt)} className="text-muted">{relativeTime(s.submittedAt)}</span> },
           { key: 'status', header: 'Status', render: (s) => <StatusBadge status={s.status} /> },

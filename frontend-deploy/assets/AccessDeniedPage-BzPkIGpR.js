@@ -1,0 +1,1 @@
+import{t as e}from"./react-ChR4LSfQ.js";import{t}from"./StatusPage-C9ntznKS.js";var n=e();function r(){return(0,n.jsx)(t,{code:`403`,title:`Access denied`,message:`Your account doesn't have permission to view this page. If you think this is a mistake, contact an administrator.`,secondary:{to:`/contact`,label:`Contact support`}})}export{r as default};

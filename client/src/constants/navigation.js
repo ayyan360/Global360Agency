@@ -55,7 +55,7 @@ export const ADMIN_NAV = [
   { to: '/admin/certificates', label: 'Certificates', icon: Award, perms: ['certificates:manage'] },
   { to: '/admin/payments', label: 'Payment Approvals', icon: CreditCard, perms: ['certificates:manage'] },
   { section: 'Platform', perms: ['messages:manage', 'reports:view', 'settings:manage'] },
-  { to: '/admin/course-outlines', label: 'Course Outlines', icon: BookOpen, perms: ['settings:manage'] },
+  { to: '/admin/course-outlines', label: 'Outlines', icon: BookOpen, perms: ['settings:manage'] },
   { to: '/admin/messages', label: 'Contact Messages', icon: MessageSquare, perms: ['messages:manage'] },
   { to: '/admin/reports', label: 'Reports', icon: PieChart, perms: ['reports:view'] },
   { to: '/admin/audit-log', label: 'Audit Log', icon: ShieldCheck, perms: ['reports:view'] },

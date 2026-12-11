@@ -54,6 +54,22 @@ The page shows **course completion**.
     expect(screen.queryByRole('button', { name: 'Open learning assistant' })).not.toBeInTheDocument();
   });
 
+  it('hides while a modal is open so it cannot cover modal actions', async () => {
+    useAuth.mockReturnValue({ user: { id: 'user-1' }, status: 'ready' });
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/student']}>
+        <>
+          <AssistantWidget />
+          <div role="dialog" aria-modal="true">Task editor</div>
+        </>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Open learning assistant' })).not.toBeInTheDocument());
+    rerender(<MemoryRouter initialEntries={['/student']}><AssistantWidget /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: 'Open learning assistant' })).toBeVisible();
+  });
+
   it('lets a signed-in user ask a question and displays the assistant reply', async () => {
     useAuth.mockReturnValue({ user: { id: 'user-1' }, status: 'ready' });
     api.post.mockResolvedValue({ data: { data: { reply: 'A div groups related content.' } } });

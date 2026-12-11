@@ -180,7 +180,7 @@ export default function HomePage() {
             ['Create an account', 'Sign up in under a minute, then choose free access, a standalone option, or an optional learning plan.'],
             ['Choose a course format', 'Video courses are included in every plan; live tutor-led courses are included in Premium. Standalone course access is available where a fee is shown.'],
             ['Apply for the internship', 'Standard and Premium include internships. A standalone internship pass may be available for individual programs.'],
-            ['Complete daily tasks', 'Submit practical work Monday to Friday. Reviewers assess it and give feedback.'],
+            ['Complete weekly task slots', 'Complete practical work released across your working days. Reviewers assess it and give feedback.'],
             ['Earn your certificate', 'Meet the course or internship completion requirements. Certificate fees are included when issued during your active subscription; eligible live-course graduates can also use a one-time internship certificate voucher.'],
           ].map(([t, d], i) => (
             <li key={t} className="flex gap-3">

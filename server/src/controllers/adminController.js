@@ -45,6 +45,7 @@ export async function deleteCourse(req, res) {
 }
 export const courseEnrollments = async (req, res) => list(res, await admin.courseEnrollments(req.user, req.params.id, req.valid.query));
 export const lockCourseCurriculum = async (req, res) => ok(res, await admin.lockCourseCurriculum(req.user, req.params.id, ctx(req)));
+export const unlockCourseCurriculum = async (req, res) => ok(res, await admin.unlockCourseCurriculum(req.user, req.params.id, ctx(req)));
 export const completeCourseEnrollment = async (req, res) => ok(res, await admin.completeCourseEnrollment(req.user, req.params.id, req.params.enrollmentId, ctx(req)));
 export const allEnrollments = async (req, res) => list(res, await admin.listAllEnrollments(req.valid.query));
 export const createModule = async (req, res) => created(res, await admin.createModule(req.user, req.params.id, req.valid.body));
@@ -73,6 +74,7 @@ export const listPrograms = async (req, res) => list(res, await programs.adminLi
 export const getProgram = async (req, res) => ok(res, await programs.adminGetProgram(req.params.id));
 export const createProgram = async (req, res) => created(res, await programs.createProgram(req.user, req.valid.body, ctx(req)));
 export const updateProgram = async (req, res) => ok(res, await programs.updateProgram(req.user, req.params.id, req.valid.body, ctx(req)));
+export const setProgramSubmissionsLock = async (req, res) => ok(res, await programs.setProgramSubmissionsLock(req.user, req.params.id, req.valid.body.locked, ctx(req)));
 export async function deleteProgram(req, res) {
   await programs.deleteProgram(req.user, req.params.id, ctx(req));
   noContent(res);

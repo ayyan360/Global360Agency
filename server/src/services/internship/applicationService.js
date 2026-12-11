@@ -11,7 +11,7 @@ import { toLimitOffset, pageMeta, likeTerm } from '../../utils/pagination.js';
 import { notify } from '../notificationService.js';
 import { audit } from '../auditService.js';
 import { applicationWindow } from './programService.js';
-import { hasProgramStarted } from './scheduleService.js';
+import { enrollmentPeriod, hasProgramStarted } from './scheduleService.js';
 import { assertInternshipAccess, hasSubscriptionAccess } from '../subscriptionService.js';
 
 export const APPLICATION_TRANSITIONS = {
@@ -85,14 +85,15 @@ export async function submitApplication(user, programId, data) {
             throw conflict('The program is at capacity.', { code: 'AT_CAPACITY' });
           }
         }
+        const period = enrollmentPeriod(lockedProgram, now);
+        const enrollmentProgram = { ...lockedProgram.get({ plain: true }), ...period };
         const enrollment = await InternshipEnrollment.create(
           {
             userId: user.id,
             programId: lockedProgram.id,
             applicationId: application.id,
-            startDate: lockedProgram.startDate,
-            endDate: lockedProgram.endDate,
-            status: hasProgramStarted(lockedProgram) ? 'in_progress' : 'approved',
+            ...period,
+            status: hasProgramStarted(enrollmentProgram, now) ? 'in_progress' : 'approved',
             enrolledAt: now,
           },
           { transaction }
@@ -122,7 +123,7 @@ export async function submitApplication(user, programId, data) {
             userId: user.id,
             type: 'enrollment_activated',
             title: 'Internship enrollment activated',
-            message: `Your internship dashboard for ${lockedProgram.title} is now available. The program starts on ${lockedProgram.startDate}.`,
+            message: `Your internship dashboard for ${lockedProgram.title} is now available. Your 3-month timeline starts on ${period.startDate}.`,
             resourceType: 'InternshipEnrollment',
             resourceId: enrollment.id,
             link: '/student/internship',
@@ -260,15 +261,17 @@ export async function decideApplication(admin, id, { status, publicFeedback, int
         const taken = await InternshipEnrollment.count({ where: { programId: program.id, status: ACTIVE_ENROLLMENT }, transaction });
         if (taken >= program.capacity) throw conflict('The program is at capacity. Waitlist the applicant instead.', { code: 'AT_CAPACITY' });
       }
+      const enrolledAt = new Date();
+      const period = enrollmentPeriod(program, enrolledAt);
+      const enrollmentProgram = { ...program.get({ plain: true }), ...period };
       enrollment = await InternshipEnrollment.create(
         {
           userId: app.userId,
           programId: app.programId,
           applicationId: app.id,
-          startDate: program.startDate,
-          endDate: program.endDate,
-          status: hasProgramStarted(program) ? 'in_progress' : 'approved',
-          enrolledAt: new Date(),
+          ...period,
+          status: hasProgramStarted(enrollmentProgram, enrolledAt) ? 'in_progress' : 'approved',
+          enrolledAt,
         },
         { transaction }
       );
@@ -325,7 +328,7 @@ export async function decideApplication(admin, id, { status, publicFeedback, int
           userId: app.userId,
           type: 'enrollment_activated',
           title: 'Internship enrollment activated',
-          message: `Your internship dashboard for ${program.title} is now available. The program starts on ${program.startDate}.`,
+          message: `Your internship dashboard for ${program.title} is now available. Your 3-month timeline starts on ${enrollment.startDate}.`,
           resourceType: 'InternshipEnrollment',
           resourceId: enrollment.id,
           link: '/student/internship',

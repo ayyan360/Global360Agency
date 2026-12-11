@@ -56,11 +56,11 @@ export default function AdminReportsPage() {
             <div className="p-5 sm:p-6"><SectionHeader title="Task statistics" description="Published tasks with submission and assessment figures." className="mb-0" /></div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-primary-50/70 text-xs uppercase tracking-wide text-muted"><tr><th className="px-5 py-3">Week</th><th className="px-5 py-3">Task</th><th className="px-5 py-3">Date</th><th className="px-5 py-3">Submitted by</th><th className="px-5 py-3">Pending</th><th className="px-5 py-3">Approved</th><th className="px-5 py-3">Avg marks</th></tr></thead>
+                <thead className="bg-primary-50/70 text-xs uppercase tracking-wide text-muted"><tr><th className="px-5 py-3">Weekly slot</th><th className="px-5 py-3">Task</th><th className="px-5 py-3">Template release</th><th className="px-5 py-3">Submitted by</th><th className="px-5 py-3">Pending</th><th className="px-5 py-3">Approved</th><th className="px-5 py-3">Avg marks</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {r.tasks.map((t) => (
                     <tr key={t.id}>
-                      <td className="px-5 py-2.5 text-muted">W{t.weekNumber}</td>
+                      <td className="px-5 py-2.5 text-muted">W{t.weekNumber} · Slot {t.slotNumber}</td>
                       <td className="px-5 py-2.5">{t.title}</td>
                       <td className="whitespace-nowrap px-5 py-2.5 text-muted">{formatDate(t.scheduledDate)}</td>
                       <td className="px-5 py-2.5">{t.submittedBy}</td>

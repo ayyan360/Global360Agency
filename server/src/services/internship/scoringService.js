@@ -7,7 +7,7 @@ import {
   InternshipHoliday,
 } from '../../models/index.js';
 import { programPolicy } from './policy.js';
-import { hasProgramEnded } from './scheduleService.js';
+import { hasProgramEnded, programForEnrollment, taskScheduleForEnrollment } from './scheduleService.js';
 
 /** Half-up rounding to a fixed number of decimals, avoiding binary float surprises. */
 export function roundHalfUp(value, decimals = 2) {
@@ -182,7 +182,9 @@ export async function loadEnrollmentResults(enrollment, { program, transaction, 
     order: [['scheduledDate', 'ASC'], ['availableAt', 'ASC']],
     transaction,
   });
-  const taskIds = tasks.map((t) => t.id);
+  const personalProgram = programForEnrollment(prog, enrollment);
+  const personalTasks = tasks.map((task) => taskScheduleForEnrollment(prog, enrollment, task));
+  const taskIds = personalTasks.map((t) => t.id);
   const submissions = taskIds.length
     ? await TaskSubmission.findAll({
         where: { enrollmentId: enrollment.id, taskId: taskIds, status: { [Op.ne]: 'superseded' } },
@@ -207,8 +209,8 @@ export async function loadEnrollmentResults(enrollment, { program, transaction, 
     if (taskId && !finalAssessmentByTask.has(taskId)) finalAssessmentByTask.set(taskId, a);
   }
 
-  const results = calculateResults({ program: prog, enrollment, tasks, latestSubmissionByTask, finalAssessmentByTask, now });
-  return { program: prog, tasks, submissions, latestSubmissionByTask, finalAssessmentByTask, results };
+  const results = calculateResults({ program: personalProgram, enrollment, tasks: personalTasks, latestSubmissionByTask, finalAssessmentByTask, now });
+  return { program: personalProgram, tasks: personalTasks, submissions, latestSubmissionByTask, finalAssessmentByTask, results };
 }
 
 export async function loadHolidays(programId, transaction) {

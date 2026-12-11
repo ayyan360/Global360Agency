@@ -6,7 +6,6 @@ import {
   trimmed,
   optionalText,
   isoDate,
-  optionalDateTime,
   stringList,
   password,
   email,
@@ -225,8 +224,6 @@ export const programBody = z.object({
   durationWeeks: z.coerce.number().int().min(1).max(104).default(12),
   startDate: isoDate,
   endDate: isoDate,
-  applicationOpenAt: optionalDateTime,
-  applicationCloseAt: optionalDateTime,
   capacity: z.coerce.number().int().min(1).max(100000).nullable().optional(),
   accessFee: z.coerce.number().int().min(0).max(10000000).default(0),
   certificateFee: z.coerce.number().int().min(0).max(10000000).default(0),
@@ -294,9 +291,8 @@ const taskFields = {
 const scheduleFields = {
   scheduledDate: isoDate.optional(),
   weekNumber: z.coerce.number().int().min(1).max(104).optional(),
+  slotNumber: z.coerce.number().int().min(1).max(3).optional(),
   scheduledDay: z.coerce.number().int().min(1).max(7).optional(),
-  availableAt: z.iso.datetime({ offset: true }).optional(),
-  dueAt: z.iso.datetime({ offset: true }).optional(),
   allowNonWorkingDay: z.boolean().optional(),
 };
 export const taskCreateBody = z.object({ ...taskFields, ...scheduleFields, status: z.enum(['draft', 'published']).default('draft') });
@@ -312,7 +308,7 @@ export const taskListQuery = z.object({
 });
 export const taskPlanBody = z.object({
   publish: z.boolean().default(false),
-  plan: z.array(z.object({ ...taskFields, weekNumber: z.number().int().min(1).max(104).optional(), scheduledDay: z.number().int().min(1).max(7).optional(), scheduledDate: isoDate.optional() })).min(1).max(400),
+  plan: z.array(z.object({ ...taskFields, weekNumber: z.number().int().min(1).max(104), slotNumber: z.number().int().min(1).max(3) })).min(1).max(312),
 });
 
 export const applicationListQuery = z.object({
@@ -380,4 +376,6 @@ export const settingsBody = z.object({
 });
 export const courseOutlineBody = z.object({
   title: z.string().trim().min(1).max(120),
+  type: z.enum(['course', 'internship']).default('course'),
 });
+export const programSubmissionsLockBody = z.object({ locked: z.boolean() });

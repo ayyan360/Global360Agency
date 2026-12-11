@@ -67,11 +67,11 @@ export default function AdminParticipantDetailPage() {
           <div className="p-5 sm:p-6"><SectionHeader title="Task results" className="mb-0" /></div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-primary-50/70 text-xs uppercase tracking-wide text-muted"><tr><th className="px-5 py-3">Week</th><th className="px-5 py-3">Task</th><th className="px-5 py-3">Date</th><th className="px-5 py-3">State</th><th className="px-5 py-3 text-right">Marks</th></tr></thead>
+              <thead className="bg-primary-50/70 text-xs uppercase tracking-wide text-muted"><tr><th className="px-5 py-3">Weekly slot</th><th className="px-5 py-3">Task</th><th className="px-5 py-3">Release date</th><th className="px-5 py-3">State</th><th className="px-5 py-3 text-right">Marks</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {r.tasks.map((t) => (
                   <tr key={t.taskId}>
-                    <td className="px-5 py-2.5 text-muted">W{t.weekNumber}</td>
+                    <td className="px-5 py-2.5 text-muted">W{t.weekNumber} · Slot {t.slotNumber}</td>
                     <td className="px-5 py-2.5">{t.title}{!t.isRequired && <span className="ml-1 text-xs text-muted">(optional)</span>}</td>
                     <td className="whitespace-nowrap px-5 py-2.5 text-muted">{formatDate(t.scheduledDate)}</td>
                     <td className="px-5 py-2.5"><StatusBadge status={t.state} /></td>

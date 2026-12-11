@@ -11,6 +11,9 @@ import {
   hasProgramEnded,
   hasProgramStarted,
   totalWeeks,
+  enrollmentPeriod,
+  taskScheduleForEnrollment,
+  dateForWeekSlot,
 } from '../src/services/internship/scheduleService.js';
 import { participantTaskState } from '../src/services/internship/scoringService.js';
 
@@ -67,6 +70,26 @@ describe('Internship scheduling', () => {
     assert.deepEqual(cal.map((d) => d.isWorkingDay), [true, true, true, true, true, false, false]);
   });
 
+  it('resolves weekly slots to working days and schedules participant deadlines at week end', () => {
+    assert.equal(dateForWeekSlot(program, 1, 1).date, '2026-11-02');
+    assert.equal(dateForWeekSlot(program, 1, 2).date, '2026-11-04');
+    assert.equal(dateForWeekSlot(program, 1, 3).date, '2026-11-06');
+
+    const enrollment = { startDate: '2027-02-10', endDate: '2027-05-09' };
+    const slots = [1, 2, 3].map((slotNumber) => taskScheduleForEnrollment(program, enrollment, {
+      status: 'published',
+      weekNumber: 2,
+      slotNumber,
+      scheduledDate: '2026-11-09',
+      availableAt: new Date('2026-11-09T04:00:00Z'),
+      dueAt: new Date('2026-11-15T18:59:59Z'),
+    }));
+
+    assert.deepEqual(slots.map((task) => task.scheduledDate), ['2027-02-17', '2027-02-19', '2027-02-23']);
+    assert.ok(slots.every((task) => task.dueAt.toISOString() === '2027-02-23T18:59:59.000Z'));
+    assert.equal(slots[0].availableAt.toISOString(), '2027-02-17T04:00:00.000Z');
+  });
+
   it('computes release and due times in the program timezone', () => {
     const { availableAt, dueAt } = computeTaskTimes(program, '2026-11-02');
     // Asia/Karachi is UTC+5: 09:00 local → 04:00 UTC; 23:59:59 local → 18:59:59 UTC
@@ -92,6 +115,36 @@ describe('Internship scheduling', () => {
     assert.equal(hasProgramEnded(program, afterEnd), true);
     assert.equal(hasProgramStarted(program, DateTime.fromISO('2026-11-01T23:00:00', { zone: 'Asia/Karachi' }).toJSDate()), false);
     assert.equal(hasProgramStarted(program, DateTime.fromISO('2026-11-02T00:00:00', { zone: 'Asia/Karachi' }).toJSDate()), true);
+  });
+
+  it('creates a three-calendar-month enrollment period in the program timezone', () => {
+    const enrolledAt = DateTime.fromISO('2026-11-02T22:30:00Z').toJSDate();
+    assert.deepEqual(enrollmentPeriod(program, enrolledAt), {
+      startDate: '2026-11-03',
+      endDate: '2027-02-02',
+    });
+  });
+
+  it('scales task dates and times to an enrollment while preserving the template task', () => {
+    const enrollment = { startDate: '2027-02-10', endDate: '2027-05-09' };
+    const task = {
+      id: 'task-1',
+      weekNumber: 2,
+      scheduledDay: 5,
+      scheduledDate: '2026-11-13',
+      availableAt: new Date('2026-11-13T04:00:00Z'),
+      dueAt: new Date('2026-11-13T18:59:59Z'),
+    };
+
+    const personalTask = taskScheduleForEnrollment(program, enrollment, task);
+
+    assert.equal(personalTask.scheduledDate, '2027-02-22');
+    assert.equal(personalTask.weekNumber, 2);
+    assert.equal(personalTask.scheduledDay, 1);
+    assert.equal(personalTask.availableAt.toISOString(), '2027-02-22T04:00:00.000Z');
+    assert.equal(personalTask.dueAt.toISOString(), '2027-02-22T18:59:59.000Z');
+    assert.equal(task.scheduledDate, '2026-11-13');
+    assert.equal(task.availableAt.toISOString(), '2026-11-13T04:00:00.000Z');
   });
 
   it('never makes a task available before its release time', () => {

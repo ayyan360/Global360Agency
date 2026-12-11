@@ -18,16 +18,13 @@ import { programPolicy } from './policy.js';
 import { programDays, isValidTimezone, totalWeeks, computeTaskTimes } from './scheduleService.js';
 import { removeStoredTaskPdfs } from './taskAttachmentService.js';
 import { getInternshipAccessSummary } from '../subscriptionService.js';
+import { evaluateEndedEnrollments } from './certificateService.js';
 
 const ACTIVE_ENROLLMENT = ['approved', 'in_progress', 'completed_qualified', 'completed_not_qualified'];
 
-export function applicationWindow(program, now = new Date()) {
-  const opensAt = program.applicationOpenAt ? new Date(program.applicationOpenAt) : null;
-  const closesAt = program.applicationCloseAt ? new Date(program.applicationCloseAt) : null;
-  if (program.status !== 'published') return { isOpen: false, state: 'unavailable', opensAt, closesAt };
-  if (opensAt && now < opensAt) return { isOpen: false, state: 'not_yet_open', opensAt, closesAt };
-  if (closesAt && now > closesAt) return { isOpen: false, state: 'closed', opensAt, closesAt };
-  return { isOpen: true, state: 'open', opensAt, closesAt };
+export function applicationWindow(program) {
+  if (program.status !== 'published') return { isOpen: false, state: 'unavailable', opensAt: null, closesAt: null };
+  return { isOpen: true, state: 'open', opensAt: null, closesAt: null };
 }
 
 async function enrolledCount(programId, transaction) {
@@ -48,8 +45,8 @@ export function serializeProgram(program, extra = {}) {
     durationWeeks: p.durationWeeks,
     startDate: p.startDate,
     endDate: p.endDate,
-    applicationOpenAt: p.applicationOpenAt,
-    applicationCloseAt: p.applicationCloseAt,
+    applicationOpenAt: null,
+    applicationCloseAt: null,
     capacity: p.capacity,
     workingDays: policy.workingDays,
     timezone: policy.timezone,
@@ -79,6 +76,9 @@ export async function listPublicPrograms() {
     const seatsTaken = p.capacity ? await enrolledCount(p.id) : null;
     out.push(
       serializeProgram(p, {
+        durationMonths: 3,
+        startDate: null,
+        endDate: null,
         applicationWindow: applicationWindow(p),
         seatsRemaining: p.capacity ? Math.max(0, p.capacity - seatsTaken) : null,
       })
@@ -111,6 +111,7 @@ export async function getPublicProgram(slug, user) {
     };
   }
   return serializeProgram(program, {
+    ...(user?.role === 'admin' ? {} : { durationMonths: 3, startDate: null, endDate: null }),
     applicationWindow: applicationWindow(program),
     seatsRemaining: program.capacity ? Math.max(0, program.capacity - seatsTaken) : null,
     schedule: {
@@ -127,11 +128,30 @@ export async function getPublicProgram(slug, user) {
 function validateProgramConfig(data) {
   if (data.timezone && !isValidTimezone(data.timezone)) throw badRequest(`Unknown timezone "${data.timezone}".`);
   if (data.startDate && data.endDate && data.endDate <= data.startDate) throw badRequest('End date must be after the start date.');
-  if (data.applicationOpenAt && data.applicationCloseAt && new Date(data.applicationCloseAt) <= new Date(data.applicationOpenAt)) {
-    throw badRequest('Application closing date must be after the opening date.');
-  }
   if (data.workingDays && (!data.workingDays.length || data.workingDays.some((d) => d < 1 || d > 7))) {
     throw badRequest('Working days must contain ISO weekdays between 1 (Monday) and 7 (Sunday).');
+  }
+}
+
+async function validatePublishedTaskPlan(program) {
+  const weeks = totalWeeks(program);
+  const tasks = await InternshipTask.findAll({
+    where: { programId: program.id, status: 'published' },
+    attributes: ['weekNumber', 'slotNumber'],
+  });
+  const slotsByWeek = new Map();
+  for (const task of tasks) {
+    slotsByWeek.set(task.weekNumber, [...(slotsByWeek.get(task.weekNumber) || []), task.slotNumber]);
+  }
+  for (let week = 1; week <= weeks; week += 1) {
+    const slots = slotsByWeek.get(week) || [];
+    if (slots.length < 1 || slots.length > 3 || new Set(slots).size !== slots.length ||
+      [...slots].sort((a, b) => a - b).some((slot, index) => slot !== index + 1)) {
+      throw badRequest(`Week ${week} must have 1–3 published tasks using consecutive slots starting at 1.`);
+    }
+  }
+  if ([...slotsByWeek.keys()].some((week) => week > weeks)) {
+    throw badRequest('Published tasks include a week outside the program schedule.');
   }
 }
 
@@ -173,6 +193,7 @@ export async function adminGetProgram(id) {
     order: [['createdAt', 'ASC']],
   });
   return serializeProgram(program, {
+    submissionsLocked: Boolean(program.submissionsLocked),
     holidays: holidays.map((h) => ({ id: h.id, date: h.date, name: h.name })),
     reviewers: reviewers.map((r) => ({
       id: r.id,
@@ -187,6 +208,9 @@ export async function adminGetProgram(id) {
 
 export async function createProgram(admin, data, { ip } = {}) {
   validateProgramConfig(data);
+  if (data.status === 'published') {
+    throw badRequest('Create the program as a draft, add 1–3 published task slots for every week, then publish it.');
+  }
   const slug = await uniqueSlug(InternshipProgram, data.slug || data.title);
   const program = await InternshipProgram.create({ ...data, slug });
   await audit({ actorId: admin.id, action: 'program.created', entityType: 'InternshipProgram', entityId: program.id, metadata: { title: program.title }, ip });
@@ -203,11 +227,14 @@ export async function updateProgram(admin, id, data, { ip } = {}) {
 
   const changed = Object.keys(data).filter((k) => JSON.stringify(program.get(k)) !== JSON.stringify(data[k]));
   const scheduleChanged = changed.some((k) => SCHEDULE_FIELDS.includes(k));
+  if (data.status === 'published' && program.status !== 'published') {
+    await validatePublishedTaskPlan({ ...program.get({ plain: true }), ...data });
+  }
   if (scheduleChanged) {
     const published = await InternshipTask.count({ where: { programId: id, status: 'published' } });
     if (published > 0 && !data.confirmScheduleChange) {
       throw conflict(
-        'This program already has published tasks. Changing dates, working days, timezone or schedule times does not move existing task deadlines. Confirm to proceed.',
+        'This program already has published tasks. Changing the task template dates, working days, timezone or schedule times may change participant-specific task dates and deadlines. Confirm to proceed.',
         { code: 'SCHEDULE_CHANGE_CONFIRMATION_REQUIRED' }
       );
     }
@@ -226,6 +253,29 @@ export async function updateProgram(admin, id, data, { ip } = {}) {
     });
   }
   return adminGetProgram(id);
+}
+
+export async function setProgramSubmissionsLock(admin, id, locked, { ip } = {}) {
+  const { program, changed } = await sequelize.transaction(async (transaction) => {
+    const program = await InternshipProgram.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!program) throw notFound('Internship program not found.');
+    const changed = Boolean(program.submissionsLocked) !== locked;
+    if (changed) {
+      await program.update({ submissionsLocked: locked }, { transaction });
+      await audit({
+        actorId: admin.id,
+        action: locked ? 'internship.submissions_locked' : 'internship.submissions_unlocked',
+        entityType: 'InternshipProgram',
+        entityId: id,
+        metadata: { title: program.title },
+        ip,
+        transaction,
+      });
+    }
+    return { program, changed };
+  });
+  const evaluation = changed && !locked ? await evaluateEndedEnrollments({ programId: id }) : null;
+  return { program: await adminGetProgram(program.id), evaluation };
 }
 
 export async function deleteProgram(admin, id, { ip } = {}) {

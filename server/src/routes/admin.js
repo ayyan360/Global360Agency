@@ -40,6 +40,7 @@ r.delete('/courses/:id/live-sessions/:sessionId', courseMgr, v({ params: z.objec
 r.delete('/courses/:id', courseMgr, v({ params: idParam }), A.deleteCourse);
 r.get('/courses/:id/enrollments', courseMgr, v({ params: idParam, query: pageOnly }), A.courseEnrollments);
 r.post('/courses/:id/lock-curriculum', courseMgr, v({ params: idParam }), A.lockCourseCurriculum);
+r.post('/courses/:id/unlock-curriculum', courseMgr, v({ params: idParam }), A.unlockCourseCurriculum);
 r.post('/courses/:id/enrollments/:enrollmentId/complete', courseMgr, v({ params: z.object({ id: uuid, enrollmentId: uuid }) }), A.completeCourseEnrollment);
 r.post('/courses/:id/modules', courseMgr, v({ params: idParam, body: S.moduleBody }), A.createModule);
 r.put('/courses/:id/modules/order', courseMgr, v({ params: idParam, body: S.reorderBody }), A.reorderModules);
@@ -57,6 +58,7 @@ r.get('/internships', im, v({ query: S.programListQuery }), A.listPrograms);
 r.post('/internships', im, v({ body: S.programBody }), A.createProgram);
 r.get('/internships/:id', im, v({ params: idParam }), A.getProgram);
 r.patch('/internships/:id', im, v({ params: idParam, body: S.programUpdateBody }), A.updateProgram);
+r.post('/internships/:id/submissions-lock', im, v({ params: idParam, body: S.programSubmissionsLockBody }), A.setProgramSubmissionsLock);
 r.delete('/internships/:id', im, v({ params: idParam }), A.deleteProgram);
 r.post('/internships/:id/holidays', im, v({ params: idParam, body: S.holidayBody }), A.addHoliday);
 r.delete('/internships/:id/holidays/:holidayId', im, v({ params: z.object({ id: uuid, holidayId: uuid }) }), A.removeHoliday);

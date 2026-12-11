@@ -13,9 +13,11 @@ vi.mock('../services/api.js', async () => {
 import { AuthProvider } from '../context/AuthContext.jsx';
 import { ToastProvider } from '../context/ToastContext.jsx';
 import { RequireAuth } from '../routes/guards.jsx';
+import { NotificationBell } from '../components/layout/NotificationBell.jsx';
 import LoginPage from '../pages/auth/LoginPage.jsx';
 import CourseDetailPage from '../pages/public/CourseDetailPage.jsx';
 import CourseOutlinePage from '../pages/public/CourseOutlinePage.jsx';
+import InternshipTaskDetailPage from '../pages/student/InternshipTaskDetailPage.jsx';
 import InternshipCertificatePage from '../pages/student/InternshipCertificatePage.jsx';
 import VerifyCertificatePage from '../pages/public/VerifyCertificatePage.jsx';
 import { ApiError } from '../services/api.js';
@@ -95,6 +97,84 @@ beforeEach(() => {
 });
 
 describe('Pages', () => {
+  it('wraps long task text so the task detail layout can shrink on mobile', async () => {
+    const longText = 'taskcontent'.repeat(40);
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/auth/me') return { data: { data: { user: null } } };
+      if (url === '/student/internship/tasks/task-one') {
+        return {
+          data: {
+            data: {
+              task: {
+                id: 'task-one',
+                title: 'Build a project',
+                description: longText,
+                instructions: longText,
+                requirements: [longText],
+                acceptanceCriteria: [longText],
+                skills: [],
+                resources: [],
+                attachment: null,
+                submissionTypes: ['text'],
+                weekNumber: 1,
+                slotNumber: 1,
+                dueAt: '2026-12-17T18:59:00.000Z',
+                maxMarks: 10,
+                isRequired: true,
+                status: 'published',
+              },
+              program: { timezone: 'Asia/Karachi' },
+              canSubmit: false,
+              cannotSubmitReason: 'Submissions are not available.',
+              submissionPolicy: {
+                allowedFileTypes: ['pdf'],
+                maxFileSizeMB: 2,
+                maxFiles: 1,
+                maxVersions: 1,
+                lateSubmissionPolicy: 'accept_flagged',
+              },
+            },
+          },
+        };
+      }
+      if (url === '/student/internship/tasks/task-one/submissions') return { data: { data: [] } };
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/student/internship/tasks/:taskId" element={<InternshipTaskDetailPage />} />
+      </Routes>,
+      { route: '/student/internship/tasks/task-one' }
+    );
+
+    const wrappedParagraphs = await screen.findAllByText(longText, { selector: 'p' });
+    expect(wrappedParagraphs).toHaveLength(2);
+    expect(wrappedParagraphs.every((paragraph) => paragraph.classList.contains('break-words'))).toBe(true);
+  });
+
+  it('keeps the notification panel within the mobile viewport', async () => {
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/notifications/unread-count') return { data: { data: { unread: 1 } } };
+      if (url === '/notifications') {
+        return {
+          data: {
+            data: [{ id: 'notice-1', title: 'New task', message: 'A new task is available.', createdAt: '2026-12-11T00:00:00.000Z', isRead: false }],
+            meta: { unread: 1 },
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    render(<MemoryRouter><NotificationBell /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: /Notifications/ }));
+
+    expect(await screen.findByText('A new task is available.')).toBeVisible();
+    const dropdown = screen.getByText('A new task is available.').closest('.card');
+    expect(dropdown).toHaveClass('fixed', 'inset-x-2', 'top-16');
+  });
+
   it('displays the administrator-uploaded course outline image', async () => {
     apiMock.get.mockImplementation(async (url) => {
       if (url === '/auth/me') return { data: { data: { user: null } } };
@@ -102,8 +182,10 @@ describe('Pages', () => {
         return {
           data: {
             data: [
-              { id: 'web-outline', title: 'Web Development', imageUrl: '/course-outlines/outline-id/image?v=2026-12-01T00%3A00%3A00.000Z' },
-              { id: 'graphic-outline', title: 'Graphic Design', imageUrl: '/course-outlines/graphic-id/image?v=2026-12-01T00%3A00%3A00.000Z' },
+              { id: 'web-outline', title: 'Web Development', updatedAt: '2026-12-01T00:00:00.000Z', imageUrl: '/course-outlines/outline-id/image?v=2026-12-01T00%3A00%3A00.000Z' },
+              { id: 'graphic-outline', title: 'Graphic Design', updatedAt: '2026-12-02T00:00:00.000Z', imageUrl: '/course-outlines/graphic-id/image?v=2026-12-01T00%3A00%3A00.000Z' },
+              { id: 'internship-outline', title: 'Software Engineering', type: 'internship', updatedAt: '2026-12-04T00:00:00.000Z', imageUrl: '/course-outlines/internship-id/image' },
+              { id: 'older-internship-outline', title: 'Data Analytics', type: 'internship', updatedAt: '2026-12-03T00:00:00.000Z', imageUrl: '/course-outlines/older-internship-id/image' },
             ],
           },
         };
@@ -120,13 +202,23 @@ describe('Pages', () => {
 
     expect(await screen.findByRole('button', { name: 'View Web Development course outline' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'View Graphic Design course outline' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /View .* course outline/ })[0]).toHaveAccessibleName('View Graphic Design course outline');
     await userEvent.click(screen.getByRole('button', { name: 'View Web Development course outline' }));
     expect(screen.getByRole('dialog', { name: 'Web Development Course Outline' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Web Development course outline' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Explore courses' })).toHaveAttribute('href', '/courses');
     await userEvent.click(screen.getByRole('button', { name: 'Maximize Web Development course outline' }));
     expect(screen.getByRole('button', { name: 'Restore Web Development course outline' })).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Internships' }));
+    expect(screen.getAllByRole('button', { name: /View .* internship outline/ }).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'View Software Engineering internship outline',
+      'View Data Analytics internship outline',
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'View Software Engineering internship outline' }));
+    expect(screen.getByRole('link', { name: 'Explore internships' })).toHaveAttribute('href', '/internship');
   });
 
   it('uses the nested enrollment state to show an active course subscription', async () => {

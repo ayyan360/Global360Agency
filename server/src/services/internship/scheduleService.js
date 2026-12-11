@@ -31,6 +31,104 @@ export function hasProgramStarted(program, now = new Date()) {
   return DateTime.fromJSDate(now) >= programBounds(program).start;
 }
 
+export function enrollmentPeriod(program, enrolledAt = new Date()) {
+  const { timezone } = programPolicy(program);
+  const start = DateTime.fromJSDate(enrolledAt, { zone: timezone }).startOf('day');
+  const end = start.plus({ months: 3 }).minus({ days: 1 });
+  return { startDate: start.toISODate(), endDate: end.toISODate() };
+}
+
+export function programForEnrollment(program, enrollment) {
+  const value = program.get ? program.get({ plain: true }) : program;
+  return { ...value, startDate: enrollment.startDate, endDate: enrollment.endDate };
+}
+
+function taskSlotScheduleForEnrollment(program, enrollment, task) {
+  const { timezone, workingDays, schedule } = programPolicy(program);
+  const personalStart = toDate(enrollment.startDate, timezone);
+  const personalEnd = toDate(enrollment.endDate, timezone);
+  let weekStart = personalStart.plus({ days: (task.weekNumber - 1) * 7 });
+  if (weekStart > personalEnd) weekStart = personalEnd;
+  const weekEnd = weekStart.plus({ days: 6 }) > personalEnd ? personalEnd : weekStart.plus({ days: 6 });
+  const dates = [];
+  for (let day = weekStart; day <= weekEnd; day = day.plus({ days: 1 })) {
+    if (workingDays.includes(day.weekday)) dates.push(day);
+  }
+  const availableDates = dates.length ? dates : [weekStart];
+  const slot = Math.min(3, Math.max(1, Number(task.slotNumber) || 1));
+  const dateIndex = Math.round(((slot - 1) * (availableDates.length - 1)) / 2);
+  const scheduled = availableDates[dateIndex];
+  const release = parseTime(schedule.releaseTime);
+  const due = weekEnd.set({ ...parseTime(schedule.dueTime), second: 59, millisecond: 0 });
+  const dueAt = due <= scheduled.set({ ...release, second: 0, millisecond: 0 })
+    ? weekEnd.endOf('day')
+    : due;
+
+  return {
+    ...task,
+    scheduledDate: scheduled.toISODate(),
+    scheduledDay: scheduled.weekday,
+    weekNumber: task.weekNumber,
+    availableAt: scheduled.set({ ...release, second: 0, millisecond: 0 }).toUTC().toJSDate(),
+    dueAt: dueAt.toUTC().toJSDate(),
+  };
+}
+
+function enrollmentScheduleDate(program, enrollment, templateDate) {
+  const { timezone } = programPolicy(program);
+  const templateStart = toDate(program.startDate, timezone);
+  const templateEnd = toDate(program.endDate, timezone);
+  const personalStart = toDate(enrollment.startDate, timezone);
+  const personalEnd = toDate(enrollment.endDate, timezone);
+  const templateSpan = Math.max(1, templateEnd.diff(templateStart, 'days').days);
+  const personalSpan = Math.max(0, personalEnd.diff(personalStart, 'days').days);
+  const templateOffset = toDate(templateDate, timezone).diff(templateStart, 'days').days;
+  // Keep each task's relative position while fitting it to the participant's three-month window.
+  const personalOffset = Math.round((templateOffset / templateSpan) * personalSpan);
+  return personalStart.plus({ days: personalOffset });
+}
+
+export function taskScheduleForEnrollment(program, enrollment, task) {
+  const { timezone } = programPolicy(program);
+  const value = task.get ? task.get({ plain: true }) : task;
+  if (value.status !== 'archived' && value.slotNumber) {
+    return taskSlotScheduleForEnrollment(program, enrollment, value);
+  }
+  const scheduled = enrollmentScheduleDate(program, enrollment, value.scheduledDate);
+  const shiftDays = Math.round(scheduled.diff(toDate(value.scheduledDate, timezone), 'days').days);
+  const end = toDate(enrollment.endDate, timezone).endOf('day');
+  const shiftTime = (instant) => {
+    let shifted = DateTime.fromJSDate(new Date(instant), { zone: timezone }).plus({ days: shiftDays });
+    if (shifted > end) shifted = end;
+    return shifted.toUTC().toJSDate();
+  };
+  let availableAt = shiftTime(value.availableAt);
+  let dueAt = shiftTime(value.dueAt);
+  if (dueAt <= availableAt) {
+    availableAt = toDate(enrollment.endDate, timezone).startOf('day').toUTC().toJSDate();
+    dueAt = end.toUTC().toJSDate();
+  }
+  const scheduledDate = scheduled > toDate(enrollment.endDate, timezone)
+    ? enrollment.endDate
+    : scheduled.toISODate();
+  const personalProgram = programForEnrollment(program, enrollment);
+  return {
+    ...value,
+    scheduledDate,
+    scheduledDay: toDate(scheduledDate, timezone).weekday,
+    weekNumber: weekNumberFor(personalProgram, scheduledDate),
+    availableAt,
+    dueAt,
+  };
+}
+
+export function holidaysForEnrollment(program, enrollment, holidays = []) {
+  return holidays.map((holiday) => ({
+    ...holiday,
+    date: enrollmentScheduleDate(program, enrollment, holiday.date).toISODate(),
+  }));
+}
+
 /** 1-based week number relative to the program start date (week 1 = first 7 days). */
 export function weekNumberFor(program, isoDate) {
   const { timezone } = programPolicy(program);
@@ -83,6 +181,18 @@ export function isWorkingDate(program, isoDate, holidays = []) {
 export function dateForWeekDay(program, weekNumber, weekday, holidays = []) {
   const days = programDays(program, holidays);
   return days.find((d) => d.weekNumber === weekNumber && d.weekday === weekday) || null;
+}
+
+/** Resolve a 1-based weekly slot to a representative working date in the program template. */
+export function dateForWeekSlot(program, weekNumber, slotNumber, holidays = []) {
+  if (![1, 2, 3].includes(Number(slotNumber))) return null;
+  const dates = programDays(program, holidays).filter((day) => day.weekNumber === weekNumber && day.isWorkingDay);
+  const availableDates = dates.length
+    ? dates
+    : programDays(program, holidays).filter((day) => day.weekNumber === weekNumber);
+  if (!availableDates.length) return null;
+  const index = Math.round(((Number(slotNumber) - 1) * (availableDates.length - 1)) / 2);
+  return availableDates[index];
 }
 
 /** Calendar for one program week (always 7 consecutive days, including days outside the program). */

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { CalendarPlus, ExternalLink, Plus, Trash2, UserPlus, BarChart3, Users, ClipboardList, PlayCircle } from 'lucide-react';
+import { CalendarPlus, ExternalLink, Plus, Trash2, UserPlus, BarChart3, Users, ClipboardList, PlayCircle, Lock, Unlock } from 'lucide-react';
 import { useApi } from '../../hooks/useApi.js';
 import { useDocumentTitle } from '../../hooks/useCommon.js';
 import { api } from '../../services/api.js';
@@ -19,8 +19,6 @@ const TIMEZONES = (() => {
     return ['UTC', 'Europe/London', 'Asia/Karachi', 'America/New_York'];
   }
 })();
-const toLocalInput = (iso) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
-
 function getProgramDuration(startDate, endDate) {
   if (!startDate || !endDate) return null;
   const start = Date.parse(`${startDate}T00:00:00Z`);
@@ -49,8 +47,6 @@ function ProgramForm({ program, onSaved }) {
       endDate: p?.endDate || '',
       durationMonths: p?.durationMonths ?? 3,
       durationWeeks: p?.durationWeeks ?? 12,
-      applicationOpenAt: toLocalInput(p?.applicationOpenAt),
-      applicationCloseAt: toLocalInput(p?.applicationCloseAt),
       capacity: p?.capacity ?? '',
       timezone: p?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       workingDays: (p?.workingDays || [1, 2, 3, 4, 5]).map(String),
@@ -60,7 +56,6 @@ function ProgramForm({ program, onSaved }) {
       minCompletionPercent: p?.completionRules?.minCompletionPercent ?? 80,
       releaseTime: p?.scheduleConfig?.releaseTime || '09:00',
       dueTime: p?.scheduleConfig?.dueTime || '23:59',
-      dueOffsetDays: p?.scheduleConfig?.dueOffsetDays ?? 0,
       lateSubmissionPolicy: p?.scheduleConfig?.lateSubmissionPolicy || 'accept_flagged',
       revisionGraceDays: p?.scheduleConfig?.revisionGraceDays ?? 7,
       allowEarlyAccess: p?.scheduleConfig?.allowEarlyAccess ?? false,
@@ -90,8 +85,6 @@ function ProgramForm({ program, onSaved }) {
       endDate: v.endDate,
       durationMonths: duration?.durationMonths ?? Number(v.durationMonths),
       durationWeeks: duration?.durationWeeks ?? Number(v.durationWeeks),
-      applicationOpenAt: v.applicationOpenAt ? new Date(v.applicationOpenAt).toISOString() : null,
-      applicationCloseAt: v.applicationCloseAt ? new Date(v.applicationCloseAt).toISOString() : null,
       capacity: v.capacity === '' ? null : Number(v.capacity),
       timezone: v.timezone,
       workingDays: v.workingDays.map(Number).sort(),
@@ -99,7 +92,7 @@ function ProgramForm({ program, onSaved }) {
       certificateFee: Number(v.certificateFee),
       accessFee: Number(v.accessFee),
       completionRules: { minCompletionPercent: Number(v.minCompletionPercent), requireAllAssessmentsResolved: true },
-      scheduleConfig: { releaseTime: v.releaseTime, dueTime: v.dueTime, dueOffsetDays: Number(v.dueOffsetDays), lateSubmissionPolicy: v.lateSubmissionPolicy, revisionGraceDays: Number(v.revisionGraceDays), allowEarlyAccess: Boolean(v.allowEarlyAccess) },
+      scheduleConfig: { releaseTime: v.releaseTime, dueTime: v.dueTime, lateSubmissionPolicy: v.lateSubmissionPolicy, revisionGraceDays: Number(v.revisionGraceDays), allowEarlyAccess: Boolean(v.allowEarlyAccess) },
       submissionConfig: { allowedFileTypes: v.allowedFileTypes, maxFileSizeMB: Number(v.maxFileSizeMB), maxFiles: Number(v.maxFiles), maxVersions: Number(v.maxVersions), allowResubmitBeforeReview: Boolean(v.allowResubmitBeforeReview) },
       objectives: linesToList(v.objectives),
       skills: v.skills.split(',').map((s) => s.trim()).filter(Boolean),
@@ -138,25 +131,23 @@ function ProgramForm({ program, onSaved }) {
           <Input label="Track" required placeholder="e.g. Web Development" hint="Use an existing track or type a new one." error={errors.track?.message} {...register('track')} />
           <Input label="Short description" required className="md:col-span-2" error={errors.shortDescription?.message} {...register('shortDescription')} />
           <Textarea label="Full description" required className="md:col-span-2" rows={5} error={errors.description?.message} {...register('description')} />
-          <Input label="Start date" type="date" required error={errors.startDate?.message} {...register('startDate')} />
-          <Input label="End date" type="date" required error={errors.endDate?.message} {...register('endDate')} />
+          <Input label="Task template start date" type="date" required error={errors.startDate?.message} {...register('startDate')} />
+          <Input label="Task template end date" type="date" required error={errors.endDate?.message} {...register('endDate')} />
           {dateDuration && (
           <p className="text-sm text-muted md:col-span-2">
-              Duration is calculated from these dates: {dateDuration.durationWeeks} weeks (about {dateDuration.durationMonths} months).
+              These dates lay out the task template ({dateDuration.durationWeeks} weeks). Each participant's 3-month schedule starts when they are enrolled.
           </p>
           )}
         </div>
       </Card>
 
-        <details open={Boolean(p)} className="space-y-6">
-          <summary className="cursor-pointer rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold">
-            Optional schedule, assessment and publishing settings
-          </summary>
+        <div className="space-y-6">
           <Card>
             <SectionHeader title="Program settings" description="Slugs are generated automatically. New programs stay in draft until published." />
             <div className="grid gap-4 md:grid-cols-2">
               <Input label="URL slug" placeholder="Auto-generated from title" hint="Leave empty to generate automatically." error={errors.slug?.message} {...register('slug')} />
               <Select label="Status" options={[{ value: 'draft', label: 'Draft (hidden)' }, { value: 'published', label: 'Published' }, { value: 'archived', label: 'Archived' }]} {...register('status')} />
+              <p className="text-sm text-muted md:col-span-2">Applications stay open while the program is published. Start and end dates continue to control its task schedule and completion.</p>
             </div>
           </Card>
 
@@ -165,8 +156,6 @@ function ProgramForm({ program, onSaved }) {
         <div className="grid gap-4 md:grid-cols-3">
           <Select label="Timezone" error={errors.timezone?.message} {...register('timezone')}>{TIMEZONES.map((t) => <option key={t} value={t}>{t}</option>)}</Select>
           <Input label="Capacity" type="number" min={1} placeholder="Unlimited" error={errors.capacity?.message} {...register('capacity')} />
-          <Input label="Applications open" type="datetime-local" error={errors.applicationOpenAt?.message} {...register('applicationOpenAt')} />
-          <Input label="Applications close" type="datetime-local" error={errors.applicationCloseAt?.message} {...register('applicationCloseAt')} />
           <div />
           <fieldset className="md:col-span-3">
             <legend className="mb-2 text-[13px] font-medium">Working days</legend>
@@ -183,8 +172,7 @@ function ProgramForm({ program, onSaved }) {
             <p className="mt-1.5 text-xs text-muted">Default: Monday–Friday working, Saturday & Sunday off.</p>
           </fieldset>
           <Input label="Task release time" type="time" {...register('releaseTime')} />
-          <Input label="Task due time" type="time" {...register('dueTime')} />
-          <Input label="Due after (days)" type="number" min={0} max={14} hint="0 = due the same day" {...register('dueOffsetDays')} />
+          <Input label="End-of-week deadline time" type="time" {...register('dueTime')} />
           <Select label="Late submissions" options={[{ value: 'accept_flagged', label: 'Accept and flag as late' }, { value: 'reject', label: 'Reject after deadline' }]} {...register('lateSubmissionPolicy')} />
           <Input label="Revision grace period (days after end)" type="number" min={0} max={60} {...register('revisionGraceDays')} />
           <div className="flex items-end"><Checkbox label="Allow early access" description="Let participants open tasks before release." {...register('allowEarlyAccess')} /></div>
@@ -223,7 +211,7 @@ function ProgramForm({ program, onSaved }) {
           <Textarea label="Weekly curriculum (one per line: week | title)" className="md:col-span-2" rows={5} {...register('weeklyCurriculum')} />
         </div>
       </Card>
-      </details>
+        </div>
       <div className="flex justify-end"><Button type="submit" size="lg" loading={isSubmitting}>{program ? 'Save program' : 'Create program'}</Button></div>
       <ConfirmDialog open={Boolean(needsConfirm)} onClose={() => setNeedsConfirm(null)} onConfirm={() => submit(needsConfirm.values, true)} tone="primary" title="Confirm schedule change" confirmLabel="Save anyway" message={needsConfirm?.message} />
     </form>
@@ -236,15 +224,16 @@ function ScheduleTab({ program, onChanged }) {
   const [week, setWeek] = useState(1);
   const [modal, setModal] = useState(null);
   const all = useMemo(() => [...(tasks || []), ...(tasks2 || [])], [tasks, tasks2]);
-  const days = program.schedule.days.filter((d) => d.weekNumber === week);
   const total = program.schedule.totalWeeks;
-  const counts = { published: all.filter((t) => t.status === 'published').length, draft: all.filter((t) => t.status === 'draft').length };
+  const active = all.filter((task) => task.status !== 'archived');
+  const weekTasks = active.filter((task) => task.weekNumber === week);
+  const counts = { published: active.filter((t) => t.status === 'published').length, draft: active.filter((t) => t.status === 'draft').length };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">{all.length} tasks · {counts.published} published · {counts.draft} drafts · {program.schedule.days.filter((d) => d.isWorkingDay).length} working days</p>
-        <Button icon={Plus} onClick={() => setModal({ defaultDate: days.find((d) => d.isWorkingDay)?.date })}>Add task</Button>
+        <p className="text-sm text-muted">{active.length} active tasks · {counts.published} published · {counts.draft} drafts. Each week needs 1–3 slots.</p>
+        {weekTasks.length < 3 && <Button icon={Plus} onClick={() => setModal({ defaultWeek: week, defaultSlot: [1, 2, 3].find((slot) => !weekTasks.some((task) => task.slotNumber === slot)) })}>Add task</Button>}
       </div>
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Program weeks">
         {Array.from({ length: total }, (_, i) => i + 1).map((w) => (
@@ -252,32 +241,26 @@ function ScheduleTab({ program, onChanged }) {
         ))}
       </div>
       {loading && !tasks ? <PageLoader /> : (
-        <div className="grid gap-3 md:grid-cols-7">
-          {days.map((d) => {
-            const dayTasks = all.filter((t) => t.scheduledDate === d.date);
-            return (
-              <div key={d.date} className={`flex min-h-36 flex-col rounded-xl border p-2.5 ${d.isWorkingDay ? 'border-line bg-white' : 'border-dashed border-line bg-page'}`}>
-                <div className="mb-2 flex items-baseline justify-between">
-                  <span className="text-xs font-semibold">{WEEKDAYS_SHORT[d.weekday]} {Number(d.date.slice(8))}</span>
-                  <span className="text-[10px] text-muted">{d.dayType === 'holiday' ? 'Holiday' : d.isWorkingDay ? '' : 'Off'}</span>
-                </div>
-                <ul className="flex-1 space-y-1.5">
-                  {dayTasks.map((t) => (
-                    <li key={t.id}>
-                      <button type="button" onClick={() => setModal({ task: t })} className="w-full rounded-lg bg-primary-50 p-2 text-left text-[11px] leading-4 hover:bg-primary-light">
-                        <span className="line-clamp-3 font-medium text-ink">{t.title}</span>
-                        <span className="mt-1 flex items-center justify-between text-muted"><span>{t.maxMarks} pts</span>{t.status !== 'published' && <span className="font-semibold uppercase">{t.status}</span>}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {d.isWorkingDay && <button type="button" onClick={() => setModal({ defaultDate: d.date })} className="mt-2 rounded-lg py-1 text-[11px] font-medium text-primary hover:bg-primary-50">+ Add</button>}
-              </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          {[1, 2, 3].map((slot) => {
+            const task = weekTasks.find((item) => item.slotNumber === slot);
+            return task ? (
+              <button key={slot} type="button" onClick={() => setModal({ task })} className="min-h-36 rounded-xl border border-line bg-white p-4 text-left hover:border-primary/40">
+                <span className="text-xs font-semibold text-primary">Slot {slot}</span>
+                <span className="mt-2 block font-semibold text-ink">{task.title}</span>
+                <span className="mt-2 block text-xs text-muted">{task.maxMarks} marks · {task.status}</span>
+              </button>
+            ) : (
+              <button key={slot} type="button" onClick={() => setModal({ defaultWeek: week, defaultSlot: slot })} className="min-h-36 rounded-xl border border-dashed border-line p-4 text-left text-sm text-muted hover:border-primary/40 hover:text-primary">
+                <span className="block font-semibold">Slot {slot}</span>
+                <span className="mt-2 block">Add task</span>
+              </button>
             );
           })}
         </div>
       )}
-      {modal && <TaskFormModal open onClose={() => setModal(null)} program={program} task={modal.task} defaultDate={modal.defaultDate} onSaved={() => { reload(); onChanged(); }} />}
+      {!weekTasks.length && <Alert tone="warning">This week needs at least one published task before the program can be published.</Alert>}
+      {modal && <TaskFormModal open onClose={() => setModal(null)} program={program} task={modal.task} defaultWeek={modal.defaultWeek} defaultSlot={modal.defaultSlot} onSaved={() => { reload(); onChanged(); }} />}
     </div>
   );
 }
@@ -416,6 +399,23 @@ export default function AdminProgramEditorPage() {
       setBusy(false);
     }
   };
+  const updateSubmissionLock = async () => {
+    const locked = confirm === 'lock-submissions';
+    setBusy(true);
+    try {
+      const res = await api.post(`/admin/internships/${id}/submissions-lock`, { locked });
+      const issued = res.data.data.evaluation?.issued || 0;
+      toast.success(locked
+        ? 'Submissions and certificate generation are locked. Applications remain open.'
+        : `Submissions and certificate generation are unlocked. ${issued} certificate${issued === 1 ? '' : 's'} issued.`);
+      setConfirm(null);
+      reload();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const remove = async () => {
     setBusy(true);
     try {
@@ -435,13 +435,21 @@ export default function AdminProgramEditorPage() {
       <PageHeader
         breadcrumbs={[{ to: '/admin/internships', label: 'Internship Programs' }, { label: isNew ? 'New program' : program.title }]}
         title={isNew ? 'New internship program' : program.title}
-        description={!isNew && <span className="inline-flex flex-wrap items-center gap-2"><StatusBadge status={program.status} /> {program.track} · {formatDate(program.startDate)} – {formatDate(program.endDate)} · {program.workingDays.map((d) => WEEKDAYS[d].slice(0, 3)).join(', ')} · {program.timezone} · release {program.scheduleConfig.releaseTime}, due {program.scheduleConfig.dueTime}</span>}
+        description={!isNew && <span className="inline-flex flex-wrap items-center gap-2"><StatusBadge status={program.status} /> {program.track} · task template {formatDate(program.startDate)} – {formatDate(program.endDate)} · {program.workingDays.map((d) => WEEKDAYS[d].slice(0, 3)).join(', ')} · {program.timezone} · release {program.scheduleConfig.releaseTime}, due {program.scheduleConfig.dueTime}</span>}
         actions={!isNew && (
           <>
             <ButtonLink to={`/internship/${program.slug}`} target="_blank" variant="outline" size="sm" icon={ExternalLink}>Public page</ButtonLink>
             <ButtonLink to={`/admin/internship-applications?programId=${program.id}`} variant="outline" size="sm" icon={ClipboardList}>Applications</ButtonLink>
             <ButtonLink to={`/admin/internship-participants?programId=${program.id}`} variant="outline" size="sm" icon={Users}>Participants</ButtonLink>
             <ButtonLink to={`/admin/reports?programId=${program.id}`} variant="outline" size="sm" icon={BarChart3}>Report</ButtonLink>
+            <Button
+              size="sm"
+              variant={program.submissionsLocked ? 'primary' : 'danger-outline'}
+              icon={program.submissionsLocked ? Unlock : Lock}
+              onClick={() => setConfirm(program.submissionsLocked ? 'unlock-submissions' : 'lock-submissions')}
+            >
+              {program.submissionsLocked ? 'Unlock internship' : 'Lock internship'}
+            </Button>
             <Button size="sm" variant="secondary" icon={PlayCircle} onClick={() => setConfirm('evaluate')}>Evaluate completion</Button>
             <Button size="sm" variant="danger-outline" icon={Trash2} onClick={() => setConfirm('delete')}>Delete</Button>
           </>
@@ -453,6 +461,18 @@ export default function AdminProgramEditorPage() {
       {tab === 'holidays' && program && <HolidaysTab program={program} onChanged={reload} />}
       {tab === 'reviewers' && program && <ReviewersTab program={program} onChanged={reload} />}
       <ConfirmDialog open={confirm === 'evaluate'} onClose={() => setConfirm(null)} onConfirm={evaluate} loading={busy} tone="primary" title="Evaluate completion" confirmLabel="Evaluate now" message="Recalculates every active participant from authoritative records. Participants are only completed after the end date when no required assessments are pending; eligible participants receive certificates (never duplicated). This also runs automatically every 15 minutes." />
+      <ConfirmDialog
+        open={confirm === 'lock-submissions' || confirm === 'unlock-submissions'}
+        onClose={() => setConfirm(null)}
+        onConfirm={updateSubmissionLock}
+        loading={busy}
+        tone={confirm === 'lock-submissions' ? 'danger' : 'primary'}
+        title={confirm === 'lock-submissions' ? 'Lock internship submissions?' : 'Unlock internship submissions?'}
+        confirmLabel={confirm === 'lock-submissions' ? 'Lock submissions' : 'Unlock submissions'}
+        message={confirm === 'lock-submissions'
+          ? 'Participants will no longer be able to upload or revise submissions, and no new internship certificates will be generated. Existing certificates remain available; applications stay open.'
+          : 'Participants can submit again, subject to task deadlines. Eligible completions will be evaluated and certificates may be generated immediately.'}
+      />
       <ConfirmDialog open={confirm === 'delete'} onClose={() => setConfirm(null)} onConfirm={remove} loading={busy} title="Delete program?" confirmLabel="Delete program" message="Programs with applications cannot be deleted — archive them instead. Deleting removes its tasks and holidays." />
     </div>
   );

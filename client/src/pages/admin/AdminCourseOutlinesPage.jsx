@@ -4,14 +4,15 @@ import { useApi } from '../../hooks/useApi.js';
 import { useDocumentTitle } from '../../hooks/useCommon.js';
 import { api, apiUrl } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { Button, Card, EmptyState, ErrorState, Input, PageHeader, PageLoader, SectionHeader } from '../../components/common/ui.jsx';
+import { Button, Card, EmptyState, ErrorState, Input, PageHeader, PageLoader, SectionHeader, Tabs } from '../../components/common/ui.jsx';
 import { ConfirmDialog } from '../../components/common/Modal.jsx';
 import { FileUpload } from '../../components/forms/FileUpload.jsx';
 
 export default function AdminCourseOutlinesPage() {
-  useDocumentTitle('Course Outlines');
+  useDocumentTitle('Outlines');
   const toast = useToast();
   const { data: outlines, loading, error, reload } = useApi('/course-outlines');
+  const [type, setType] = useState('course');
   const [title, setTitle] = useState('');
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
@@ -25,12 +26,13 @@ export default function AdminCourseOutlinesPage() {
     try {
       const body = new FormData();
       body.append('title', title.trim());
+      body.append('type', type);
       body.append('file', files[0]);
       await api.post('/admin/course-outlines', body);
       setTitle('');
       setFiles([]);
       await reload();
-      toast.success('Course outline uploaded.');
+      toast.success(`${type === 'course' ? 'Course' : 'Internship'} outline uploaded.`);
     } catch (uploadError) {
       toast.error(uploadError.message);
     } finally {
@@ -58,13 +60,26 @@ export default function AdminCourseOutlinesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Course Outlines" description="Upload a separate outline image for each course or subject area." />
+      <PageHeader title="Outlines" description="Manage separate outlines for courses and internships." />
+      <Tabs
+        className="mb-5"
+        value={type}
+        onChange={(value) => {
+          setType(value);
+          setTitle('');
+          setFiles([]);
+        }}
+        tabs={[{ value: 'course', label: 'Course outlines' }, { value: 'internship', label: 'Internship outlines' }]}
+      />
       <Card>
-        <SectionHeader title="Add a course outline" description="Give the image a course name so visitors can identify it." />
+        <SectionHeader
+          title={`Add a ${type} outline`}
+          description={`Give the image a ${type} name so visitors can identify it.`}
+        />
         <form onSubmit={upload} className="space-y-4">
           <Input
-            label="Course or subject"
-            placeholder="e.g. Web Development or Graphic Design"
+            label={type === 'course' ? 'Course or subject' : 'Internship or track'}
+            placeholder={type === 'course' ? 'e.g. Web Development or Graphic Design' : 'e.g. Web Development Internship'}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             maxLength={120}
@@ -78,14 +93,14 @@ export default function AdminCourseOutlinesPage() {
       </Card>
 
       <section>
-        <h2 className="mb-4 text-lg font-semibold">Published outlines</h2>
-        {outlines?.length ? (
+        <h2 className="mb-4 text-lg font-semibold">Published {type} outlines</h2>
+        {outlines?.some((outline) => outline.type === type) ? (
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {outlines.map((outline) => (
+            {outlines.filter((outline) => outline.type === type).map((outline) => (
               <Card key={outline.id} className="overflow-hidden p-0">
                 <img
                   src={apiUrl(outline.imageUrl)}
-                  alt={`${outline.title} course outline`}
+                  alt={`${outline.title} ${type} outline`}
                   className="max-h-80 w-full bg-page object-contain"
                 />
                 <div className="flex items-center justify-between gap-3 p-4">
@@ -104,7 +119,7 @@ export default function AdminCourseOutlinesPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="No course outlines yet" description="Upload an outline above to publish it on the website." />
+          <EmptyState title={`No ${type} outlines yet`} description="Upload an outline above to publish it on the website." />
         )}
       </section>
 
@@ -113,7 +128,7 @@ export default function AdminCourseOutlinesPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={remove}
         loading={deleting}
-        title="Delete this course outline?"
+        title={`Delete this ${deleteTarget?.type || 'course'} outline?`}
         confirmLabel="Delete outline"
         tone="danger"
         message={`The ${deleteTarget?.title || 'selected'} outline will be removed from the website.`}

@@ -44,7 +44,7 @@ export async function evaluateEnrollment(enrollmentId, { actorId = null, ip = nu
   const outcome = await sequelize.transaction(async (transaction) => {
     const enrollment = await InternshipEnrollment.findByPk(enrollmentId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!enrollment) throw notFound('Enrollment not found.');
-    const program = await InternshipProgram.findByPk(enrollment.programId, { transaction });
+    const program = await InternshipProgram.findByPk(enrollment.programId, { transaction, lock: transaction.LOCK.UPDATE });
     const { results } = await loadEnrollmentResults(enrollment, { program, transaction, now });
 
     const existing = await InternshipCertificate.findOne({ where: { enrollmentId }, transaction });
@@ -67,7 +67,7 @@ export async function evaluateEnrollment(enrollmentId, { actorId = null, ip = nu
         );
         statusChanged = true;
       }
-      if (!existing) {
+      if (!existing && !program.submissionsLocked) {
         const user = await User.findByPk(enrollment.userId, { transaction });
         // The internship is completed on its end date; evaluation may happen later (after reviews finish).
         const evaluatedOn = DateTime.fromJSDate(now, { zone: programPolicy(program).timezone }).toISODate();
@@ -294,19 +294,22 @@ export async function revokeCertificate(admin, certificateId, reason, { ip } = {
 
 /** Ended programs: evaluate every active enrollment (used by the scheduled job and admins). */
 export async function evaluateEndedEnrollments({ programId, now = new Date() } = {}) {
-  const where = { status: { [Op.in]: ['approved', 'in_progress', 'completed_not_qualified'] } };
+  const statuses = ['approved', 'in_progress', 'completed_not_qualified'];
+  if (programId) statuses.push('completed_qualified');
+  const where = { status: { [Op.in]: statuses } };
   if (programId) where.programId = programId;
+  where.endDate = { [Op.lte]: DateTime.fromJSDate(now).plus({ days: 1 }).toISODate() };
   const enrollments = await InternshipEnrollment.findAll({
     where,
-    include: [{ model: InternshipProgram, as: 'program', attributes: ['id', 'endDate', 'timezone'], where: { endDate: { [Op.lte]: DateTime.fromJSDate(now).plus({ days: 1 }).toISODate() } } }],
   });
-  const summary = { evaluated: 0, qualified: 0, notQualified: 0, awaiting: 0, notEnded: 0 };
+  const summary = { evaluated: 0, qualified: 0, notQualified: 0, awaiting: 0, notEnded: 0, issued: 0 };
   for (const e of enrollments) {
-    const { results } = await evaluateEnrollment(e.id, { now });
+    const outcome = await evaluateEnrollment(e.id, { now });
     summary.evaluated += 1;
-    if (results.outcome === 'qualified') summary.qualified += 1;
-    else if (results.outcome === 'not_qualified') summary.notQualified += 1;
-    else if (results.outcome === 'awaiting_assessments') summary.awaiting += 1;
+    if (outcome.issued) summary.issued += 1;
+    if (outcome.results.outcome === 'qualified') summary.qualified += 1;
+    else if (outcome.results.outcome === 'not_qualified') summary.notQualified += 1;
+    else if (outcome.results.outcome === 'awaiting_assessments') summary.awaiting += 1;
     else summary.notEnded += 1;
   }
   return summary;

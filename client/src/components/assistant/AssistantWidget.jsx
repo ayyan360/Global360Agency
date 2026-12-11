@@ -20,6 +20,7 @@ export function AssistantWidget() {
 function AssistantChat() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [messages, setMessages] = useState([GREETING]);
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
@@ -29,6 +30,16 @@ function AssistantChat() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
   }, [messages, open, sending]);
+
+  useEffect(() => {
+    const updateDialogState = () => {
+      setDialogOpen(Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')));
+    };
+    const observer = new MutationObserver(updateDialogState);
+    observer.observe(document.body, { childList: true, subtree: true });
+    updateDialogState();
+    return () => observer.disconnect();
+  }, []);
 
   async function sendMessage(event) {
     return sendContent(input.trim(), event);
@@ -57,8 +68,10 @@ function AssistantChat() {
     }
   }
 
+  if (dialogOpen) return null;
+
   return (
-    <div className="fixed bottom-4 right-4 z-[70]">
+    <div className="fixed bottom-20 right-4 z-[10] sm:bottom-4">
       {open && (
         <section
           aria-label="Learning assistant"

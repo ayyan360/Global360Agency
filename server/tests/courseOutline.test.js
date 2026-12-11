@@ -25,11 +25,13 @@ describe('Public course outline', () => {
         items: [
           { id: '00000000-0000-4000-8000-000000000001', title: 'Web Development', storageKey: 'web.png', mimeType: 'image/png', updatedAt: '2026-12-01T00:00:00.000Z' },
           { id: '00000000-0000-4000-8000-000000000002', title: 'Graphic Design', storageKey: 'graphic.png', mimeType: 'image/png', updatedAt: '2026-12-01T00:00:00.000Z' },
+          { id: '00000000-0000-4000-8000-000000000003', title: 'Software Engineering', type: 'internship', storageKey: 'internship.png', mimeType: 'image/png', updatedAt: '2026-12-01T00:00:00.000Z' },
         ],
       },
     });
     const multiple = await student.get('/api/course-outlines');
-    assert.deepEqual(multiple.body.data.map((outline) => outline.title), ['Web Development', 'Graphic Design']);
+    assert.deepEqual(multiple.body.data.map((outline) => outline.title), ['Web Development', 'Graphic Design', 'Software Engineering']);
+    assert.deepEqual(multiple.body.data.map((outline) => outline.type), ['course', 'course', 'internship']);
     await SiteSetting.destroy({ where: { key: 'courseOutline' } });
 
     const image = await student.get('/api/course-outlines/00000000-0000-4000-8000-000000000000/image');

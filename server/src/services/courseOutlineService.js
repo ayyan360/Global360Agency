@@ -30,6 +30,7 @@ function serializeOutline(outline) {
   return {
     id: outline.id,
     title: outline.title,
+    type: outline.type === 'internship' ? 'internship' : 'course',
     imageUrl: `/course-outlines/${outline.id}/image${version}`,
     updatedAt,
   };
@@ -40,13 +41,13 @@ export async function listCourseOutlines() {
   return storedOutlines(setting?.value).map(serializeOutline);
 }
 
-export async function uploadCourseOutline(admin, { title }, file, { ip } = {}) {
-  if (!file || !Buffer.isBuffer(file.buffer)) throw badRequest('Choose a course outline image to upload.');
-  if (!file.size || file.size > MAX_IMAGE_BYTES) throw unprocessable('Course outline images must be between 1 byte and 10 MB.');
+export async function uploadCourseOutline(admin, { title, type = 'course' }, file, { ip } = {}) {
+  if (!file || !Buffer.isBuffer(file.buffer)) throw badRequest('Choose an outline image to upload.');
+  if (!file.size || file.size > MAX_IMAGE_BYTES) throw unprocessable('Outline images must be between 1 byte and 10 MB.');
 
   const normalizedTitle = String(title || '').trim();
   if (!normalizedTitle || normalizedTitle.length > 120) {
-    throw unprocessable('Enter a course or subject name up to 120 characters.');
+    throw unprocessable('Enter an outline title up to 120 characters.');
   }
 
   const detected = await fileTypeFromBuffer(file.buffer);
@@ -56,7 +57,7 @@ export async function uploadCourseOutline(admin, { title }, file, { ip } = {}) {
 
   const storage = requireStorage();
   const id = randomUUID();
-  const storageKey = generateStorageKey('course-outlines', detected.ext);
+  const storageKey = generateStorageKey(type === 'internship' ? 'internship-outlines' : 'course-outlines', detected.ext);
   await SiteSetting.findOrCreate({
     where: { key: SETTING_KEY },
     defaults: { value: { items: [] }, updatedBy: admin.id },
@@ -66,6 +67,7 @@ export async function uploadCourseOutline(admin, { title }, file, { ip } = {}) {
   const outline = {
     id,
     title: normalizedTitle,
+    type,
     storageKey,
     mimeType: detected.mime,
     updatedAt: new Date().toISOString(),
@@ -84,7 +86,7 @@ export async function uploadCourseOutline(admin, { title }, file, { ip } = {}) {
         actorId: admin.id,
         action: 'course_outline.image_uploaded',
         entityType: 'SiteSetting',
-        metadata: { title: normalizedTitle, mimeType: detected.mime, sizeBytes: file.size },
+        metadata: { title: normalizedTitle, type, mimeType: detected.mime, sizeBytes: file.size },
         ip,
         transaction,
       });
@@ -116,7 +118,7 @@ export async function deleteCourseOutline(admin, id, { ip } = {}) {
       actorId: admin.id,
       action: 'course_outline.image_deleted',
       entityType: 'SiteSetting',
-      metadata: { title: removed.title },
+      metadata: { title: removed.title, type: removed.type === 'internship' ? 'internship' : 'course' },
       ip,
       transaction,
     });

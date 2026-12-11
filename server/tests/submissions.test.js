@@ -149,9 +149,13 @@ describe('Submissions and reviews', () => {
   });
 
   it('does not accept submissions for tasks that have not been released', async () => {
-    const future = await createTask(program, { availableAt: new Date(Date.now() + 86400000) });
-    assert.equal((await s.get(`/api/student/internship/tasks/${future.id}`)).status, 403);
-    const res = await s.post(`/api/student/internship/tasks/${future.id}/submissions`).field('submissionText', 'Too early');
+    const futureProgram = await createProgram({ startDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), endDate: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10) });
+    const futureStudent = await createUser('student');
+    await enroll(futureStudent, futureProgram);
+    const futureAgent = await agentFor(futureStudent);
+    const future = await createTask(futureProgram);
+    assert.equal((await futureAgent.get(`/api/student/internship/tasks/${future.id}`)).status, 403);
+    const res = await futureAgent.post(`/api/student/internship/tasks/${future.id}/submissions`).field('submissionText', 'Too early');
     assert.equal(res.status, 409);
   });
 
@@ -173,5 +177,21 @@ describe('Submissions and reviews', () => {
     const res = await s.post(`/api/student/internship/tasks/${t.id}/submissions`).field('submissionText', 'Work');
     assert.equal(res.status, 409);
     await enrollment.update({ status: 'in_progress' });
+  });
+
+  it('locks new internship submissions until an admin unlocks the program', async () => {
+    const t = await createTask(program);
+    const admin = await agentFor(await createUser('admin'));
+    const lock = await admin.post(`/api/admin/internships/${program.id}/submissions-lock`).send({ locked: true });
+    assert.equal(lock.status, 200);
+    assert.equal(lock.body.data.program.submissionsLocked, true);
+    const blocked = await s.post(`/api/student/internship/tasks/${t.id}/submissions`).field('submissionText', 'Work while locked');
+    assert.equal(blocked.status, 409);
+    assert.match(blocked.body.error.message, /locked/i);
+    const unlock = await admin.post(`/api/admin/internships/${program.id}/submissions-lock`).send({ locked: false });
+    assert.equal(unlock.status, 200);
+    assert.equal(unlock.body.data.program.submissionsLocked, false);
+    const accepted = await s.post(`/api/student/internship/tasks/${t.id}/submissions`).field('submissionText', 'Work after unlock');
+    assert.equal(accepted.status, 201);
   });
 });

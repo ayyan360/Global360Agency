@@ -55,7 +55,7 @@ export function CourseLiveScheduleManager({ course, onChanged }) {
         <p className="mt-1 text-sm text-muted">Add the class time and Google Meet link. Eligible Premium learners, approved standalone purchasers, and learners enrolled in a free live course can see these links. Times are entered in your local timezone.</p>
         {Number(course.liveCourseFee) <= 0 && (
           <p className="mt-3 rounded-lg bg-warning-light p-3 text-sm text-amber-700">
-            Premium subscribers can select live learning. Set a positive live-course fee under Details → Optional settings to allow standalone purchases.
+            Premium subscribers can select live learning. Set a positive live-course fee under course Details to allow standalone purchases.
           </p>
         )}
       </div>

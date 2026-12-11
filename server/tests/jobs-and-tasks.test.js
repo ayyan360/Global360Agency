@@ -15,11 +15,11 @@ describe('Admin task scheduling API and background jobs', () => {
   });
   after(closeDb);
 
-  it('creates tasks on working days and rejects weekends and holidays unless an exception is allowed', async () => {
+  it('creates weekly slots and rejects legacy date placements on weekends and holidays', async () => {
     const body = { title: 'Weekday task', description: 'Description text here', instructions: 'Instructions text here', status: 'published' };
     const ok = await admin.post(`/api/admin/internships/${program.id}/tasks`).send({ ...body, scheduledDate: '2026-11-03' });
     assert.equal(ok.status, 201);
-    assert.equal(ok.body.data.availableAt, '2026-11-03T04:00:00.000Z', '09:00 Asia/Karachi');
+    assert.equal(ok.body.data.availableAt, '2026-11-02T04:00:00.000Z', 'slot 1 releases on the first working day at 09:00 Asia/Karachi');
     const sat = await admin.post(`/api/admin/internships/${program.id}/tasks`).send({ ...body, scheduledDate: '2026-11-07' });
     assert.equal(sat.status, 400);
     assert.equal(sat.body.error.code, 'NON_WORKING_DAY');
@@ -32,12 +32,37 @@ describe('Admin task scheduling API and background jobs', () => {
     assert.equal(outside.status, 400);
   });
 
-  it('bulk generation skips non-working days and reports them instead of silently moving tasks', async () => {
-    const plan = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ weekNumber: 2, scheduledDay: d, title: `W2 day ${d}`, description: 'Generated task description', instructions: 'Generated task instructions' }));
-    const res = await admin.post(`/api/admin/internships/${program.id}/tasks/generate`).send({ plan });
+  it('bulk generation requires one to three consecutive slots in every program week', async () => {
+    const plannedProgram = await createProgram({ startDate: '2026-11-02', endDate: '2027-01-22', status: 'draft' });
+    const plan = Array.from({ length: 12 }, (_, index) => ({
+      weekNumber: index + 1,
+      slotNumber: 1,
+      title: `Week ${index + 1} task`,
+      description: 'Generated task description',
+      instructions: 'Generated task instructions',
+    }));
+    const incomplete = await admin.post(`/api/admin/internships/${plannedProgram.id}/tasks/generate`).send({ plan: plan.slice(1) });
+    assert.equal(incomplete.status, 400);
+    const prematurePublish = await admin.patch(`/api/admin/internships/${plannedProgram.id}`).send({ status: 'published' });
+    assert.equal(prematurePublish.status, 400);
+    const res = await admin.post(`/api/admin/internships/${plannedProgram.id}/tasks/generate`).send({ plan, publish: true });
     assert.equal(res.status, 201);
-    assert.equal(res.body.data.created.length, 4, 'Mon, Wed, Thu, Fri (Tue 10 Nov is a holiday)');
-    assert.deepEqual(res.body.data.skipped.map((s) => s.reason).sort(), ['day_off', 'day_off', 'holiday']);
+    assert.equal(res.body.data.created.length, 12);
+    assert.deepEqual(res.body.data.skipped, []);
+    assert.equal((await admin.patch(`/api/admin/internships/${plannedProgram.id}`).send({ status: 'published' })).status, 200);
+  });
+
+  it('limits each week to three unique task slots', async () => {
+    const slotProgram = await createProgram({ startDate: '2026-11-02', endDate: '2027-01-22' });
+    const body = { title: 'Weekly slot task', description: 'Description text here', instructions: 'Instructions text here' };
+    for (const slotNumber of [1, 2, 3]) {
+      const created = await admin.post(`/api/admin/internships/${slotProgram.id}/tasks`).send({ ...body, weekNumber: 1, slotNumber });
+      assert.equal(created.status, 201);
+    }
+    const duplicate = await admin.post(`/api/admin/internships/${slotProgram.id}/tasks`).send({ ...body, weekNumber: 1, slotNumber: 1 });
+    assert.equal(duplicate.status, 409);
+    const overflow = await admin.post(`/api/admin/internships/${slotProgram.id}/tasks`).send({ ...body, weekNumber: 1 });
+    assert.equal(overflow.status, 409);
   });
 
   it('requires a reason to change the deadline of a released task and audits it', async () => {
@@ -85,6 +110,35 @@ describe('Admin task scheduling API and background jobs', () => {
     assert.equal(await InternshipTaskAttachment.count({ where: { taskId: task.id } }), 0);
   });
 
+  it('returns participant-specific task dates in the enrollment week calendar', async () => {
+    const template = await createProgram({
+      startDate: '2026-11-02',
+      endDate: '2027-01-22',
+      timezone: 'Asia/Karachi',
+    });
+    const learner = await createUser('student');
+    const enrollment = await enroll(learner, template);
+    await enrollment.update({ startDate: '2027-02-10', endDate: '2027-05-09' });
+    const task = await createTask(template, {
+      weekNumber: 2,
+      slotNumber: 1,
+      availableAt: new Date('2026-11-13T04:00:00Z'),
+      dueAt: new Date('2026-11-13T18:59:59Z'),
+    });
+    const participant = await agentFor(learner);
+
+    const calendar = await participant.get('/api/student/internship/tasks?week=2');
+    assert.equal(calendar.status, 200);
+    const scheduledDay = calendar.body.data.days.find((day) => day.date === '2027-02-17');
+    assert.ok(scheduledDay);
+    assert.equal(scheduledDay.tasks[0].id, task.id);
+    assert.equal(scheduledDay.tasks[0].scheduledDay, 3);
+    assert.equal(scheduledDay.tasks[0].dueAt, '2027-02-23T18:59:59.000Z');
+    assert.equal(calendar.body.data.tasks[0].slotNumber, 1);
+    assert.equal(calendar.body.data.tasks[0].scheduledDate, '2027-02-17');
+    assert.equal(task.scheduledDate, '2026-11-13', 'the shared task template remains unchanged');
+  });
+
   it('refuses to delete tasks that have submissions', async () => {
     const t = await InternshipTask.findOne({ where: { title: 'Weekday task' } });
     const student = await createUser('student');
@@ -94,15 +148,42 @@ describe('Admin task scheduling API and background jobs', () => {
     assert.equal((await admin.delete(`/api/admin/internship-tasks/${t.id}`)).status, 409);
   });
 
+  it('retains archived task rows and their submissions', async () => {
+    const task = await createTask(program);
+    const learner = await createUser('student');
+    const enrollment = await enroll(learner, program);
+    const { TaskSubmission } = await import('../src/models/index.js');
+    const submission = await TaskSubmission.create({
+      taskId: task.id,
+      enrollmentId: enrollment.id,
+      version: 1,
+      submissionText: 'Historical work',
+      status: 'submitted',
+    });
+
+    assert.equal((await admin.post(`/api/admin/internship-tasks/${task.id}/status`).send({ status: 'archived' })).status, 200);
+    assert.equal((await admin.delete(`/api/admin/internship-tasks/${task.id}`)).status, 409);
+    assert.equal(await InternshipTask.count({ where: { id: task.id, status: 'archived' } }), 1);
+    assert.equal(await TaskSubmission.count({ where: { id: submission.id } }), 1);
+  });
+
   it('scheduled jobs can run repeatedly without duplicating notifications', async () => {
-    const running = await createProgram();
-    const t = await createTask(running, { availableAt: new Date(Date.now() - 3600000), dueAt: new Date(Date.now() + 3 * 3600000) });
+    const todayWeekday = new Date().getUTCDay() || 7;
+    const running = await createProgram({
+      startDate: isoDay(-6),
+      endDate: isoDay(90),
+      workingDays: [todayWeekday],
+      scheduleConfig: { releaseTime: '09:00', dueTime: '13:00', deadlineReminderHours: 12 },
+    });
+    const t = await createTask(running);
     const student = await createUser('student');
     await enroll(student, running, 'approved'); // program already started → job activates it
-    const first = await runAllJobs();
+    const now = new Date();
+    now.setUTCHours(12, 0, 0, 0);
+    const first = await runAllJobs(now);
     assert.equal(first.activated >= 1, true);
-    await runAllJobs();
-    await runAllJobs();
+    await runAllJobs(now);
+    await runAllJobs(now);
     const available = await Notification.count({ where: { userId: student.id, type: 'task_available', resourceId: t.id } });
     const reminders = await Notification.count({ where: { userId: student.id, type: 'deadline_reminder', resourceId: t.id } });
     assert.equal(available, 1);

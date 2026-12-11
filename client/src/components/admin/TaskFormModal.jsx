@@ -4,18 +4,17 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { Alert, Button, Checkbox, Input, Select, Textarea } from '../common/ui.jsx';
 import { Modal } from '../common/Modal.jsx';
 import { linesToList, listToLines } from './AdminKit.jsx';
-import { formatBytes, formatDate } from '../../utils/format.js';
+import { formatBytes } from '../../utils/format.js';
 
 const TYPES = [['text', 'Written explanation'], ['repository', 'Repository URL'], ['live', 'Live project URL'], ['file', 'File upload']];
 const MAX_TASK_PDF_BYTES = 10 * 1024 * 1024;
 
 /**
- * Create/edit an internship task. Dates are chosen from the program's working days; a non-working
- * day requires an explicit exception. Changing a released task's schedule or marks requires a reason.
+ * Create/edit a weekly task slot. Participant release dates are personalized from enrollment.
  */
-export function TaskFormModal({ open, onClose, program, task, defaultDate, onSaved }) {
+export function TaskFormModal({ open, onClose, program, task, defaultWeek, defaultSlot, onSaved }) {
   const toast = useToast();
-  const days = useMemo(() => program?.schedule?.days || [], [program]);
+  const weeks = useMemo(() => program?.schedule?.totalWeeks || 12, [program]);
   const [form, setForm] = useState(() => ({
     title: task?.title || '',
     description: task?.description || '',
@@ -27,8 +26,8 @@ export function TaskFormModal({ open, onClose, program, task, defaultDate, onSav
     submissionTypes: task?.submissionTypes || ['text', 'repository', 'live', 'file'],
     maxMarks: task?.maxMarks ?? 10,
     isRequired: task?.isRequired ?? true,
-    scheduledDate: task?.scheduledDate || defaultDate || days.find((d) => d.isWorkingDay)?.date || '',
-    allowNonWorkingDay: false,
+    weekNumber: task?.weekNumber || defaultWeek || 1,
+    slotNumber: task?.slotNumber || defaultSlot || 1,
     status: task?.status === 'published' ? 'published' : 'draft',
     changeReason: '',
   }));
@@ -39,7 +38,6 @@ export function TaskFormModal({ open, onClose, program, task, defaultDate, onSav
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const currentTask = savedTask || task;
   const released = currentTask && currentTask.status === 'published' && new Date(currentTask.availableAt) <= new Date();
-  const selectedDay = days.find((d) => d.date === form.scheduledDate);
   const chooseAttachment = (event) => {
     const file = event.target.files?.[0] || null;
     if (file && file.size > MAX_TASK_PDF_BYTES) {
@@ -72,8 +70,9 @@ export function TaskFormModal({ open, onClose, program, task, defaultDate, onSav
       submissionTypes: form.submissionTypes,
       maxMarks: Number(form.maxMarks),
       isRequired: form.isRequired,
-      ...(currentTask && form.scheduledDate === currentTask.scheduledDate ? {} : { scheduledDate: form.scheduledDate }),
-      ...(form.allowNonWorkingDay ? { allowNonWorkingDay: true } : {}),
+      ...(currentTask && Number(form.weekNumber) === currentTask.weekNumber && Number(form.slotNumber) === currentTask.slotNumber
+        ? {}
+        : { weekNumber: Number(form.weekNumber), slotNumber: Number(form.slotNumber) }),
     };
     try {
       if (saved) {
@@ -106,25 +105,30 @@ export function TaskFormModal({ open, onClose, program, task, defaultDate, onSav
   };
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" title={currentTask ? 'Edit task' : 'New task'} description={program?.title} footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={saving}>{currentTask ? 'Save task' : 'Create task'}</Button></>}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title={currentTask ? 'Edit task' : 'New task'}
+      description={program?.title}
+      footer={(
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button className="w-full sm:w-auto" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button className="w-full sm:w-auto" onClick={save} loading={saving}>{currentTask ? 'Save task' : 'Create task'}</Button>
+        </div>
+      )}
+    >
       <div className="grid gap-4 sm:grid-cols-2">
         {errors.form && <Alert tone="danger" className="sm:col-span-2">{errors.form}</Alert>}
         <Input label="Title" required className="sm:col-span-2" value={form.title} onChange={set('title')} error={errors.title} />
-        <Select label="Scheduled date" value={form.scheduledDate} onChange={set('scheduledDate')} error={errors.scheduledDate}>
-          {days.map((d) => (
-            <option key={d.date} value={d.date}>
-              W{d.weekNumber} · {d.weekdayName.slice(0, 3)} {formatDate(d.date, { day: 'numeric', month: 'short' })}{d.isWorkingDay ? '' : d.dayType === 'holiday' ? ` — holiday (${d.holidayName})` : ' — day off'}
-            </option>
-          ))}
+        <Select label="Program week" value={form.weekNumber} onChange={set('weekNumber')} error={errors.weekNumber}>
+          {Array.from({ length: weeks }, (_, index) => <option key={index + 1} value={index + 1}>Week {index + 1}</option>)}
+        </Select>
+        <Select label="Weekly slot" value={form.slotNumber} onChange={set('slotNumber')} error={errors.slotNumber}>
+          {[1, 2, 3].map((slot) => <option key={slot} value={slot}>Slot {slot}</option>)}
         </Select>
         <Input label="Maximum marks" type="number" min={1} max={1000} value={form.maxMarks} onChange={set('maxMarks')} error={errors.maxMarks} />
-        {selectedDay && !selectedDay.isWorkingDay && (
-          <div className="sm:col-span-2">
-            <Alert tone="warning" title="Not a working day">{selectedDay.date} is a {selectedDay.dayType === 'holiday' ? `holiday (${selectedDay.holidayName})` : 'day off'}. Tasks are normally only scheduled on working days.</Alert>
-            <Checkbox className="mt-2" label="Allow this exception" checked={form.allowNonWorkingDay} onChange={set('allowNonWorkingDay')} />
-          </div>
-        )}
-        <p className="text-xs text-muted sm:col-span-2">Release and due times are set from the program schedule ({program?.scheduleConfig?.releaseTime}–{program?.scheduleConfig?.dueTime}, {program?.timezone}).</p>
+        <p className="text-xs text-muted sm:col-span-2">Slots are released on staggered working days for each participant. All tasks are due at the end of their week ({program?.scheduleConfig?.dueTime}, {program?.timezone}).</p>
         <Textarea label="Short description" required className="sm:col-span-2" rows={2} value={form.description} onChange={set('description')} error={errors.description} />
         <Textarea label="Instructions" required className="sm:col-span-2" rows={5} value={form.instructions} onChange={set('instructions')} error={errors.instructions} />
         <div className="sm:col-span-2">
@@ -166,7 +170,7 @@ export function TaskFormModal({ open, onClose, program, task, defaultDate, onSav
           </div>
         </details>
         {released && (
-          <Textarea label="Reason for change (required if you change the date, marks or required status)" className="sm:col-span-2" rows={2} value={form.changeReason} onChange={set('changeReason')} hint="Released tasks: changes are audited and participants are notified of deadline changes." />
+          <Textarea label="Reason for change (required if you change the week, slot, marks or required status)" className="sm:col-span-2" rows={2} value={form.changeReason} onChange={set('changeReason')} hint="Released tasks: changes are audited and participants are notified of deadline changes." />
         )}
       </div>
     </Modal>

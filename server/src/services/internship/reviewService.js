@@ -17,6 +17,7 @@ import { notify } from '../notificationService.js';
 import { audit } from '../auditService.js';
 import { programPolicy } from './policy.js';
 import { isAssignedReviewer } from './submissionService.js';
+import { taskScheduleForEnrollment } from './scheduleService.js';
 
 /** Program/enrollment scope a reviewer is allowed to see. Admins see everything. */
 async function reviewerScope(user) {
@@ -55,41 +56,44 @@ export async function reviewQueue(user, { programId, taskId, participant, status
     enrollmentWhere[Op.and] = [...(enrollmentWhere[Op.and] || []), { [Op.or]: [{ programId: mine.programIds }, { id: mine.enrollmentIds }] }];
   }
   const participantWhere = participant ? { [Op.or]: [{ name: { [Op.iLike]: likeTerm(participant) } }, { email: { [Op.iLike]: likeTerm(participant) } }] } : undefined;
-  const taskWhere = dueBefore ? { dueAt: { [Op.lte]: new Date(`${dueBefore}T23:59:59.999Z`) } } : undefined;
-
   const { rows, count } = await TaskSubmission.findAndCountAll({
     where,
     include: [
-      { model: InternshipTask, as: 'task', attributes: ['id', 'title', 'maxMarks', 'dueAt', 'weekNumber', 'scheduledDate', 'isRequired'], where: taskWhere },
+      { model: InternshipTask, as: 'task', attributes: ['id', 'title', 'maxMarks', 'dueAt', 'availableAt', 'weekNumber', 'slotNumber', 'scheduledDate', 'scheduledDay', 'isRequired', 'status'] },
       {
         model: InternshipEnrollment,
         as: 'enrollment',
-        attributes: ['id', 'programId', 'userId', 'status'],
+        attributes: ['id', 'programId', 'userId', 'status', 'startDate', 'endDate'],
         where: enrollmentWhere,
         include: [
           { model: User, as: 'participant', attributes: ['id', 'name', 'email'], where: participantWhere },
-          { model: InternshipProgram, as: 'program', attributes: ['id', 'title', 'track'] },
+          { model: InternshipProgram, as: 'program', attributes: ['id', 'title', 'track', 'startDate', 'endDate', 'timezone'] },
         ],
       },
     ],
     order: [['submittedAt', sort === 'newest' ? 'DESC' : 'ASC']],
     distinct: true,
-    ...toLimitOffset({ page, pageSize }),
+    ...(dueBefore ? {} : toLimitOffset({ page, pageSize })),
   });
 
-  return {
-    items: rows.map((s) => ({
+  const dueCutoff = dueBefore ? new Date(`${dueBefore}T23:59:59.999Z`) : null;
+  const items = rows
+    .map((s) => ({
       id: s.id,
       version: s.version,
       status: s.status,
       isLate: s.isLate,
       submittedAt: s.submittedAt,
-      task: s.task,
+      task: taskScheduleForEnrollment(s.enrollment.program, s.enrollment, s.task),
       participant: s.enrollment.participant,
       program: s.enrollment.program,
       enrollmentId: s.enrollment.id,
-    })),
-    meta: pageMeta({ page, pageSize }, count),
+    }))
+    .filter((item) => !dueCutoff || new Date(item.task.dueAt) <= dueCutoff);
+
+  return {
+    items: dueBefore ? items.slice((page - 1) * pageSize, page * pageSize) : items,
+    meta: pageMeta({ page, pageSize }, dueBefore ? items.length : count),
   };
 }
 
@@ -112,7 +116,7 @@ export async function getSubmissionForReview(user, id) {
   const submission = await loadSubmission(id);
   await assertCanReview(user, submission.enrollment);
   const participant = await User.findByPk(submission.enrollment.userId, { attributes: ['id', 'name', 'email'] });
-  const program = await InternshipProgram.findByPk(submission.enrollment.programId, { attributes: ['id', 'title', 'track', 'timezone'] });
+  const program = await InternshipProgram.findByPk(submission.enrollment.programId, { attributes: ['id', 'title', 'track', 'startDate', 'endDate', 'timezone'] });
   const versions = await TaskSubmission.findAll({
     where: { taskId: submission.taskId, enrollmentId: submission.enrollmentId },
     include: [
@@ -125,10 +129,10 @@ export async function getSubmissionForReview(user, id) {
   const latestVersion = versions.find((v) => v.status !== 'superseded')?.version;
   return {
     submission: { id: submission.id, version: submission.version, status: submission.status, isLatest: submission.version === latestVersion },
-    task: submission.task,
+    task: taskScheduleForEnrollment(program, submission.enrollment, submission.task),
     participant,
     program,
-    enrollment: { id: submission.enrollment.id, status: submission.enrollment.status },
+    enrollment: { id: submission.enrollment.id, status: submission.enrollment.status, startDate: submission.enrollment.startDate, endDate: submission.enrollment.endDate },
     versions: versions.map((v) => ({
       id: v.id,
       version: v.version,
