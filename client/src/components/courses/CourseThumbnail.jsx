@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BarChart3, Code2, Database, Megaphone, Palette, Terminal, BookOpen } from 'lucide-react';
+import { apiUrl } from '../../services/api.js';
 
 /**
  * Course thumbnail: uses the uploaded thumbnailUrl when present, otherwise (or if the image fails)
@@ -51,7 +52,8 @@ export function CourseThumbnail({ src, lessonThumbnailUrl, title, category, clas
   const [failedSource, setFailedSource] = useState(null);
   const imageSource = [src, lessonThumbnailUrl].find((candidate) => candidate && candidate !== failedSource);
   if (imageSource) {
-    return <img src={imageSource} alt="" loading="lazy" onError={() => setFailedSource(imageSource)} className={`aspect-[16/10] w-full object-cover ${rounded} ${className}`} />;
+    const resolvedSource = imageSource.startsWith('/course-thumbnails/') ? apiUrl(imageSource) : imageSource;
+    return <img src={resolvedSource} alt="" loading="lazy" onError={() => setFailedSource(imageSource)} className={`aspect-[16/10] w-full object-cover ${rounded} ${className}`} />;
   }
   const t = THEMES[category] || DEFAULT;
   const Icon = t.icon;

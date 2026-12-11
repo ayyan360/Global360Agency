@@ -8,6 +8,7 @@ import { notify } from '../services/notificationService.js';
 import { sequelize } from '../models/index.js';
 import { isStorageConfigured } from '../services/storage/index.js';
 import * as courseOutline from '../services/courseOutlineService.js';
+import * as courseThumbnails from '../services/courseThumbnailService.js';
 
 export async function health(_req, res) {
   let database = 'ok';
@@ -89,5 +90,14 @@ export async function getCourseOutlineImage(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox");
   res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+  stream.pipe(res);
+}
+
+export async function getCourseThumbnail(req, res) {
+  const { stream, mimeType } = await courseThumbnails.getCourseThumbnail(req.params.id, req.params.version);
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox");
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   stream.pipe(res);
 }

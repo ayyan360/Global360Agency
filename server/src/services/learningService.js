@@ -1,4 +1,4 @@
-import { QueryTypes } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 import crypto from 'node:crypto';
 import { issueCourseCertificate } from './courseCertificateService.js';
 import {
@@ -60,6 +60,14 @@ async function orderedLessons(courseId, transaction) {
 export async function enrollInCourse(user, courseId, learningMode = 'video') {
   const course = await Course.findByPk(courseId);
   if (!course || course.status !== 'published') throw notFound('Course not found.');
+  if (learningMode === 'video') {
+    const videoLesson = await Lesson.findOne({
+      attributes: ['id'],
+      where: { [Op.and]: [{ videoUrl: { [Op.ne]: null } }, { videoUrl: { [Op.ne]: '' } }] },
+      include: [{ model: CourseModule, as: 'module', where: { courseId }, attributes: [] }],
+    });
+    if (!videoLesson) throw conflict('Video enrollment is unavailable because this course has no uploaded video lessons.');
+  }
   const included = await hasSubscriptionAccess(user.id, learningMode === 'live' ? 'premium' : 'basic');
   const fee = included ? 0 : Number(learningMode === 'live' ? course.liveCourseFee : course.videoCourseFee);
   const paymentRequired = !included && fee > 0;
@@ -315,7 +323,7 @@ async function enrolledCourses(userId) {
       certificateType: 'course',
       certificate: enrollment.certificate,
       userId,
-      fee: enrollment.certificate.feeWaived ? 0 : enrollment.course.certificateFee,
+      fee: enrollment.certificate.feeWaived || enrollment.learningMode === 'live' ? 0 : enrollment.course.certificateFee,
     });
   }));
   const paymentByEnrollment = new Map(enrollments.map((enrollment, index) => [enrollment.id, paymentSummaries[index]]));

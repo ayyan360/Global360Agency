@@ -33,6 +33,7 @@ r.get('/stats', pub.stats);
 r.get('/settings', pub.settings);
 r.get('/course-outlines', pub.listCourseOutlines);
 r.get('/course-outlines/:id/image', validate({ params: z.object({ id: z.string().uuid().or(z.literal('legacy')) }) }), pub.getCourseOutlineImage);
+r.get('/course-thumbnails/:id/:version', validate({ params: z.object({ id: uuid, version: uuid }) }), pub.getCourseThumbnail);
 r.post('/contact', contactLimiter, validate({ body: S.contactBody }), pub.contact);
 r.get('/courses', validate({ query: S.courseListQuery }), pub.listCourses);
 r.get('/courses/categories', pub.categories);

@@ -1,0 +1,1 @@
+import{t as e}from"./react-ChR4LSfQ.js";import{t}from"./StatusPage-Bir9Ddtk.js";var n=e();function r(){return(0,n.jsx)(t,{code:`404`,title:`Page not found`,message:`The page you're looking for doesn't exist or may have moved.`,secondary:{to:`/courses`,label:`Browse courses`}})}export{r as default};

@@ -94,7 +94,10 @@ async function ownedCertificate(certificateType, certificateId, userId) {
       }],
     });
     if (!certificate) throw notFound('Certificate not found.');
-    return { certificate, fee: certificate.feeWaived ? 0 : certificate.enrollment.course.certificateFee };
+    const fee = certificate.feeWaived || certificate.enrollment.learningMode === 'live'
+      ? 0
+      : certificate.enrollment.course.certificateFee;
+    return { certificate, fee };
   }
   const certificate = await InternshipCertificate.findOne({
     where: { id: certificateId },

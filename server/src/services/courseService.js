@@ -20,7 +20,7 @@ import { hasSubscriptionAccess } from './subscriptionService.js';
 export function firstLessonVideoAttribute(courseAlias = 'Course') {
   return [
     sequelize.literal(
-      `(SELECT l."videoUrl" FROM lessons l JOIN course_modules m ON m.id = l."moduleId" WHERE m."courseId" = "${courseAlias}"."id" AND l."videoUrl" IS NOT NULL ORDER BY m.position ASC, l.position ASC LIMIT 1)`
+      `(SELECT l."videoUrl" FROM lessons l JOIN course_modules m ON m.id = l."moduleId" WHERE m."courseId" = "${courseAlias}"."id" AND l."videoUrl" IS NOT NULL AND l."videoUrl" <> '' ORDER BY m.position ASC, l.position ASC LIMIT 1)`
     ),
     'firstLessonVideoUrl',
   ];
@@ -63,6 +63,7 @@ export function serializeCourseCard(course) {
     shortDescription: c.shortDescription,
     thumbnailUrl: c.thumbnailUrl,
     lessonThumbnailUrl: youtubeThumbnailUrl(c.firstLessonVideoUrl),
+    hasVideoLessons: Boolean(c.firstLessonVideoUrl),
     category: c.category,
     level: c.level,
     isFree: c.isFree,

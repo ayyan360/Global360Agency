@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import sharp from 'sharp';
 import { app, resetDatabase, createUser, agentFor, createCourse, closeDb, PNG_BYTES } from './helpers.js';
 import { LessonProgress, CourseEnrollment, CourseCertificate, CourseCompletionVoucher } from '../src/models/index.js';
 
@@ -40,7 +41,57 @@ describe('Courses and learning', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.data.modules[0].lessons.length, 3);
     assert.equal(res.body.data.modules[0].lessons[0].videoUrl, undefined, 'video URLs are not exposed in the outline');
+    assert.equal(res.body.data.hasVideoLessons, true);
     assert.equal((await request(app).get(`/api/courses/${draft.course.slug}`)).status, 404);
+  });
+
+  it('blocks video enrollment without uploaded lessons but still permits live enrollment', async () => {
+    const { course } = await createCourse({ lessons: 1, withVideos: false });
+    const student = await createUser('student', { withSubscription: false });
+    const learner = await agentFor(student);
+    const detail = await request(app).get(`/api/courses/${course.slug}`);
+    assert.equal(detail.body.data.hasVideoLessons, false);
+
+    const video = await learner.post(`/api/courses/${course.id}/enroll`).send({ learningMode: 'video' });
+    assert.equal(video.status, 409);
+    assert.match(video.body.error.message, /no uploaded video lessons/i);
+    assert.equal(await CourseEnrollment.count({ where: { userId: student.id, courseId: course.id } }), 0);
+
+    const live = await learner.post(`/api/courses/${course.id}/enroll`).send({ learningMode: 'live' });
+    assert.equal(live.status, 201);
+    assert.equal(live.body.data.learningMode, 'live');
+  });
+
+  it('resizes uploaded course thumbnails to WebP and serves only the current version', async () => {
+    const { course } = await createCourse({ lessons: 1 });
+    const admin = await agentFor(await createUser('admin'));
+    const original = await sharp({
+      create: { width: 1800, height: 1200, channels: 3, background: '#6633cc' },
+    }).png().toBuffer();
+
+    const uploaded = await admin
+      .post(`/api/admin/courses/${course.id}/thumbnail`)
+      .attach('file', original, { filename: 'cover.png', contentType: 'image/png' });
+    assert.equal(uploaded.status, 200, JSON.stringify(uploaded.body));
+    assert.equal(uploaded.body.data.mimeType, 'image/webp');
+    assert.ok(uploaded.body.data.sizeBytes < original.length);
+
+    const imageResponse = await request(app).get(`/api${uploaded.body.data.thumbnailUrl}`).buffer(true).parse((res, callback) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => callback(null, Buffer.concat(chunks)));
+    });
+    assert.equal(imageResponse.status, 200);
+    assert.equal(imageResponse.headers['content-type'], 'image/webp');
+    const metadata = await sharp(imageResponse.body).metadata();
+    assert.equal(metadata.format, 'webp');
+    assert.ok(metadata.width <= 1600 && metadata.height <= 1000);
+
+    const replacement = await admin
+      .post(`/api/admin/courses/${course.id}/thumbnail`)
+      .attach('file', original, { filename: 'replacement.png', contentType: 'image/png' });
+    assert.equal(replacement.status, 200);
+    assert.equal((await request(app).get(`/api${uploaded.body.data.thumbnailUrl}`)).status, 404);
   });
 
   it('enrolls a student once and rejects duplicate enrollment', async () => {
