@@ -14,7 +14,7 @@ import {
   PNG_BYTES,
 } from './helpers.js';
 import { evaluateEnrollment, verifyCertificate } from '../src/services/internship/certificateService.js';
-import { CourseEnrollment, CourseCompletionVoucher, Subscription } from '../src/models/index.js';
+import { CourseEnrollment, CourseCertificate, CourseCompletionVoucher, Subscription } from '../src/models/index.js';
 
 describe('Certificate payment receipts', () => {
   before(resetDatabase);
@@ -108,6 +108,28 @@ describe('Certificate payment receipts', () => {
     assert.equal(verifiedCourse.body.data.valid, true);
     assert.equal(verifiedCourse.body.data.certificateType, 'course');
     assert.equal(verifiedCourse.body.data.courseTitle, course.title);
+  });
+
+  it('waives certificate fees for live-course enrollments, including previously issued certificates', async () => {
+    const { course } = await createCourse({ lessons: 1, preview: 0 });
+    await course.update({ curriculumLocked: true, certificateFee: 1500, liveCourseFee: 0 });
+    const student = await createUser('student', { withSubscription: false });
+    const learner = await agentFor(student);
+    const admin = await agentFor(await createUser('admin'));
+
+    const enrolled = await learner.post(`/api/courses/${course.id}/enroll`).send({ learningMode: 'live' });
+    assert.equal(enrolled.status, 201);
+    const completed = await admin.post(`/api/admin/courses/${course.id}/enrollments/${enrolled.body.data.enrollmentId}/complete`);
+    assert.equal(completed.status, 200);
+
+    let item = (await learner.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);
+    assert.equal(item.certificate.feeWaived, true);
+    assert.equal(item.certificatePayment.required, false);
+
+    await CourseCertificate.update({ feeWaived: false }, { where: { id: item.certificate.id } });
+    item = (await learner.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);
+    assert.equal(item.certificatePayment.required, false);
+    assert.equal((await learner.get(`/api/student/courses/${course.id}/certificate/download`)).status, 200);
   });
 
   it('requires payment approval before an internship certificate can be downloaded or verified', async () => {

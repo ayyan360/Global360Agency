@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { Award, ExternalLink, Trash2 } from 'lucide-react';
 import { useApi } from '../../hooks/useApi.js';
 import { useDocumentTitle } from '../../hooks/useCommon.js';
-import { api } from '../../services/api.js';
+import { api, apiUrl } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Alert, Button, ButtonLink, Card, ErrorState, Input, PageHeader, PageLoader, Select, StatusBadge, Tabs, Textarea } from '../../components/common/ui.jsx';
@@ -21,6 +21,16 @@ function CourseForm({ course, onSaved }) {
   const isAdmin = can('courses:manage');
   const { data: instructors } = useApi(isAdmin ? '/admin/instructors' : null);
   const [formError, setFormError] = useState(null);
+  const [thumbnailFile, setThumbnailFile] = useState(null);
+  const [thumbnailPreview, setThumbnailPreview] = useState(null);
+  const thumbnailInputRef = useRef(null);
+  useEffect(() => {
+    const preview = thumbnailFile ? URL.createObjectURL(thumbnailFile) : course?.thumbnailUrl || null;
+    setThumbnailPreview(preview);
+    return () => {
+      if (thumbnailFile && preview) URL.revokeObjectURL(preview);
+    };
+  }, [course?.thumbnailUrl, thumbnailFile]);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     values: {
       title: course?.title || '',
@@ -30,7 +40,6 @@ function CourseForm({ course, onSaved }) {
       category: course?.category || '',
       level: course?.level || 'beginner',
       status: course?.status || 'draft',
-      thumbnailUrl: course?.thumbnailUrl || '',
       instructorId: course?.instructorId || '',
       language: course?.language || 'English',
       outcomes: listToLines(course?.outcomes),
@@ -46,15 +55,28 @@ function CourseForm({ course, onSaved }) {
     const body = {
       ...v,
       slug: v.slug || undefined,
-      thumbnailUrl: v.thumbnailUrl || null,
       instructorId: isAdmin ? v.instructorId || null : undefined,
       outcomes: linesToList(v.outcomes),
       requirements: linesToList(v.requirements),
     };
     try {
       const res = course ? await api.patch(`/admin/courses/${course.id}`, body) : await api.post('/admin/courses', body);
+      const savedCourse = res.data.data;
+      if (thumbnailFile) {
+        const formData = new FormData();
+        formData.append('file', thumbnailFile);
+        try {
+          await api.post(`/admin/courses/${savedCourse.id}/thumbnail`, formData);
+        } catch (err) {
+          toast.error(`Course saved, but the thumbnail upload failed: ${err.message}`);
+          onSaved(savedCourse);
+          return;
+        }
+      }
+      setThumbnailFile(null);
+      if (thumbnailInputRef.current) thumbnailInputRef.current.value = '';
       toast.success(course ? 'Course saved.' : 'Course created. Now add modules and lessons.');
-      onSaved(res.data.data);
+      onSaved(savedCourse);
     } catch (err) {
       Object.entries(err.fieldErrors?.() || {}).forEach(([f, m]) => setError(f, { message: m }));
       setFormError(err.message);
@@ -76,7 +98,24 @@ function CourseForm({ course, onSaved }) {
           ) : (
             <Input label="Instructor" value="You" disabled readOnly />
           )}
-          <Input label="Thumbnail image URL" placeholder="https://… (leave empty for a generated cover)" error={errors.thumbnailUrl?.message} {...register('thumbnailUrl')} />
+          <div className="md:col-span-2">
+            <Input
+              ref={thumbnailInputRef}
+              id="course-thumbnail"
+              label="Course thumbnail image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hint="JPEG, PNG, or WebP up to 10 MB. The server resizes and compresses the image when saved."
+              onChange={(event) => setThumbnailFile(event.target.files?.[0] || null)}
+            />
+            {thumbnailPreview && (
+              <img
+                src={thumbnailPreview.startsWith('/course-thumbnails/') ? apiUrl(thumbnailPreview) : thumbnailPreview}
+                alt="Course thumbnail preview"
+                className="mt-3 aspect-[16/10] w-48 rounded-lg border border-line object-cover"
+              />
+            )}
+          </div>
           <Input label="URL slug" placeholder="Auto-generated from title" hint="Leave empty to generate automatically." error={errors.slug?.message} {...register('slug')} />
           <Input label="Language" error={errors.language?.message} {...register('language')} />
           <p className="text-sm text-muted md:col-span-2">Subscriptions bundle course access. Learners can also pay standalone fees; a fee of 0 makes that option free.</p>

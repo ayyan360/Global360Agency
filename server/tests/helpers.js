@@ -94,7 +94,7 @@ export async function agentFor(user) {
   return wrap;
 }
 
-export async function createCourse({ status = 'published', lessons = 3, preview = 1, instructorId = null, title } = {}) {
+export async function createCourse({ status = 'published', lessons = 3, preview = 1, instructorId = null, title, withVideos = true } = {}) {
   counter += 1;
   const course = await Course.create({
     title: title || `Test Course ${counter}`,
@@ -110,7 +110,14 @@ export async function createCourse({ status = 'published', lessons = 3, preview 
   const mod = await CourseModule.create({ courseId: course.id, title: 'Module 1', position: 0 });
   const created = [];
   for (let i = 0; i < lessons; i += 1) {
-    created.push(await Lesson.create({ moduleId: mod.id, title: `Lesson ${i + 1}`, position: i, durationSeconds: 300, isPreview: i < preview }));
+    created.push(await Lesson.create({
+      moduleId: mod.id,
+      title: `Lesson ${i + 1}`,
+      position: i,
+      durationSeconds: 300,
+      isPreview: i < preview,
+      videoUrl: withVideos ? `https://youtu.be/test-video-${counter}-${i}` : null,
+    }));
   }
   return { course, module: mod, lessons: created };
 }

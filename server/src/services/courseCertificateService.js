@@ -28,7 +28,7 @@ export async function issueCourseCertificate(enrollment, user, { transaction } =
       recipientName: user.name,
       courseTitle: course.title,
       completionDate,
-      feeWaived: await hasSubscriptionAccess(enrollment.userId, 'basic', { transaction }),
+      feeWaived: enrollment.learningMode === 'live' || await hasSubscriptionAccess(enrollment.userId, 'basic', { transaction }),
     },
     transaction,
   });
@@ -52,7 +52,8 @@ export async function getCourseCertificatePdfForUser(user, courseId) {
 
   const certificate = await CourseCertificate.findOne({ where: { enrollmentId: enrollment.id } });
   if (!certificate) throw notFound('Your certificate has not been issued yet.');
-  await assertCertificatePaymentApproved({ certificateType: 'course', certificate, userId: user.id, fee: certificate.feeWaived ? 0 : course.certificateFee });
+  const certificateFee = certificate.feeWaived || enrollment.learningMode === 'live' ? 0 : course.certificateFee;
+  await assertCertificatePaymentApproved({ certificateType: 'course', certificate, userId: user.id, fee: certificateFee });
   return {
     certificate,
     pdf: await renderCertificatePdf({

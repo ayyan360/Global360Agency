@@ -38,6 +38,7 @@ function mockCourseDetail({
   videoCourseFee = 2000,
   liveCourseFee = 3000,
   certificateFee = 1000,
+  hasVideoLessons = true,
 } = {}) {
   apiMock.get.mockImplementation(async (url) => {
     if (url === '/auth/me') return { data: { data: { user: null } } };
@@ -60,6 +61,7 @@ function mockCourseDetail({
             videoCourseFee,
             liveCourseFee,
             certificateFee,
+            hasVideoLessons,
             isSample: false,
             modules: [{
               id: 'module-id',
@@ -322,6 +324,24 @@ describe('Pages', () => {
     expect(screen.getByRole('button', { name: /Learn with video lessons/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Learn live with an experienced tutor/ })).toBeEnabled();
     expect(screen.queryByText(/subscription required/i)).not.toBeInTheDocument();
+  });
+
+  it('disables video enrollment without uploaded lessons while keeping live enrollment free of certificate fees', async () => {
+    mockCourseDetail({ hasVideoLessons: false });
+    renderWithProviders(
+      <Routes>
+        <Route path="/courses/:slug" element={<CourseDetailPage />} />
+      </Routes>,
+      { route: '/courses/course-one' }
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log in to Enroll' }));
+    const videoOption = screen.getByRole('button', { name: /Learn with video lessons/ });
+    const liveOption = screen.getByRole('button', { name: /Learn live with an experienced tutor/ });
+    expect(videoOption).toBeDisabled();
+    expect(screen.getByText('No video lectures have been uploaded yet.')).toBeInTheDocument();
+    expect(liveOption).toBeEnabled();
+    expect(liveOption).not.toHaveTextContent(/Certificate PKR/);
   });
 
   it('shows older internship certificates alongside the current enrollment', async () => {

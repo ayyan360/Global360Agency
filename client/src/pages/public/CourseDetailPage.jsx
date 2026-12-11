@@ -72,13 +72,16 @@ export default function CourseDetailPage() {
   const paymentStatus = enrollment?.paymentStatus;
   const accessActive = enrollment?.accessActive;
   const lessons = course.modules.flatMap((m) => m.lessons);
+  const hasVideoLessons = Boolean(course.hasVideoLessons);
   const firstPreview = lessons.find((l) => l.isPreview);
   const videoSubscriptionAccess = Boolean(v.videoSubscriptionAccess);
   const liveSubscriptionAccess = Boolean(v.liveSubscriptionAccess);
   const videoCourseFee = Number(course.videoCourseFee);
   const liveCourseFee = Number(course.liveCourseFee);
   const certificateFee = Number(course.certificateFee);
-  const videoAccessLabel = videoSubscriptionAccess
+  const videoAccessLabel = !hasVideoLessons
+    ? 'Not available yet'
+    : videoSubscriptionAccess
     ? 'Included'
     : videoCourseFee > 0 ? `PKR ${videoCourseFee.toLocaleString()}` : 'Free';
   const liveAccessLabel = liveSubscriptionAccess
@@ -90,6 +93,10 @@ export default function CourseDetailPage() {
 
   const enroll = async (learningMode) => {
     if (!user) return navigate(`/login?next=${encodeURIComponent(`/courses/${slug}`)}`);
+    if (learningMode === 'video' && !hasVideoLessons) {
+      toast.error('Video enrollment is unavailable because this course has no uploaded video lessons.');
+      return;
+    }
     setBusy(true);
     try {
       const response = await api.post(`/courses/${course.id}/enroll`, { learningMode });
@@ -311,7 +318,7 @@ export default function CourseDetailPage() {
               <li className="flex items-center gap-2.5"><BarChart3 className="size-4 text-primary" aria-hidden="true" /> Progress tracking</li>
               <li className="flex items-center gap-2.5"><PlayCircle className="size-4 text-primary" aria-hidden="true" /> Video lessons · {videoAccessLabel}</li>
               <li className="flex items-center gap-2.5"><Globe className="size-4 text-primary" aria-hidden="true" /> Live tutor · {liveAccessLabel}</li>
-              {!videoSubscriptionAccess && certificateFee > 0 && <li className="flex items-center gap-2.5"><Award className="size-4 text-primary" aria-hidden="true" /> Course certificate · PKR {certificateFee.toLocaleString()}</li>}
+              {hasVideoLessons && !videoSubscriptionAccess && !(v.isEnrolled && learningMode === 'live') && certificateFee > 0 && <li className="flex items-center gap-2.5"><Award className="size-4 text-primary" aria-hidden="true" /> Video-course certificate · PKR {certificateFee.toLocaleString()}</li>}
             </ul>
           </div>
           <div className="rounded-[var(--radius-card)] bg-primary p-5 text-white">
@@ -341,17 +348,17 @@ export default function CourseDetailPage() {
               <button type="button" onClick={() => setEnrollOpen(false)} className="rounded-lg px-2 py-1 text-muted hover:bg-primary-50" aria-label="Close">✕</button>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <button type="button" onClick={() => enroll('video')} disabled={busy} className="rounded-xl border border-line p-5 text-left transition hover:border-primary hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" onClick={() => enroll('video')} disabled={busy || !hasVideoLessons} className="rounded-xl border border-line p-5 text-left transition hover:border-primary hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50">
                 <PlayCircle className="size-7 text-primary" aria-hidden="true" />
                 <span className="mt-3 block font-semibold">Learn with video lessons</span>
-                <span className="mt-1 block text-sm text-muted">Self-paced recorded lessons.</span>
-                <span className="mt-3 block text-sm font-bold text-primary">{videoAccessLabel}{certificateFeeLabel}</span>
+                <span className="mt-1 block text-sm text-muted">{hasVideoLessons ? 'Self-paced recorded lessons.' : 'No video lectures have been uploaded yet.'}</span>
+                <span className="mt-3 block text-sm font-bold text-primary">{hasVideoLessons ? `${videoAccessLabel}${certificateFeeLabel}` : 'Unavailable'}</span>
               </button>
               <button type="button" onClick={() => enroll('live')} disabled={busy} className="rounded-xl border border-line p-5 text-left transition hover:border-primary hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50">
                 <Globe className="size-7 text-primary" aria-hidden="true" />
                 <span className="mt-3 block font-semibold">Learn live with an experienced tutor</span>
                 <span className="mt-1 block text-sm text-muted">Scheduled classes with an experienced tutor.</span>
-                <span className="mt-3 block text-sm font-bold text-primary">{liveAccessLabel}{certificateFeeLabel}</span>
+                <span className="mt-3 block text-sm font-bold text-primary">{liveAccessLabel}</span>
                 <span className="mt-1 block text-xs text-muted">Complete the course to earn a voucher for an eligible internship certificate.</span>
               </button>
             </div>

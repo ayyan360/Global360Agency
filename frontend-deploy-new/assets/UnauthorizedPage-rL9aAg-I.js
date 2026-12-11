@@ -1,0 +1,1 @@
+import{t as e}from"./react-ChR4LSfQ.js";import{t}from"./StatusPage-Bir9Ddtk.js";var n=e();function r(){return(0,n.jsx)(t,{code:`401`,title:`Please log in`,message:`You need to be signed in to view this page.`,primary:{to:`/login`,label:`Log in`},secondary:{to:`/register`,label:`Create an account`}})}export{r as default};
