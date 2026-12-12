@@ -46,7 +46,7 @@ describe('Certificate payment receipts', () => {
     assert.equal((await studentAgent.get(`/api/student/courses/${course.id}/certificate/download`)).status, 403);
 
     const settings = await admin.put('/api/admin/settings').send({
-      certificatePayments: { bankName: 'Test Bank', accountHolder: 'Global360', accountNumber: 'TEST-IBAN' },
+      certificatePayments: { bankName: 'Test Bank', accountHolder: 'Global 360 Official (Private) Limited', accountNumber: 'TEST-IBAN' },
     });
     assert.equal(settings.status, 200);
     const refreshed = (await studentAgent.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);

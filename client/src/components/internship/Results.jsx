@@ -72,21 +72,24 @@ export function ScoringExplanation({ results }) {
 export function CertificatePreview({ certificate, description: descriptionOverride }) {
   const description = descriptionOverride || `has successfully completed the ${certificate.programTitle} internship in the ${certificate.track} track, from ${formatDate(certificate.startDate)} to ${formatDate(certificate.endDate)}.`;
   return (
-    <div className="relative aspect-[2000/1333] overflow-hidden rounded-xl shadow-[var(--shadow-card)]">
-      <img
-        src="/Elegant%20Global360%20Completion%20Certificate%20(1).png"
-        alt="Global360 certificate of completion design"
-        className="absolute inset-0 size-full"
-      />
-      <p className="absolute left-[12%] top-[44.5%] flex h-[7%] w-[76%] items-center justify-center overflow-hidden text-center font-serif italic font-semibold leading-tight text-[#4B0BC4]" style={{ fontSize: 'clamp(12px, 2.4vw, 38px)' }}>
-        {certificate.recipientName}
-      </p>
-      <p className="absolute left-[18%] top-[54.5%] flex h-[7%] w-[64%] items-center justify-center overflow-hidden text-center font-serif italic leading-tight text-[#111640]" style={{ fontSize: 'clamp(7px, 0.95vw, 14px)' }}>
-        {description}
-      </p>
-      <p className="absolute left-[13%] top-[78.8%] flex h-[2.5%] w-[24%] items-center justify-center overflow-hidden text-center font-serif font-semibold leading-none text-[#111640]" style={{ fontSize: 'clamp(7px, 0.95vw, 15px)' }}>
-        {formatDate(certificate.completionDate)}
-      </p>
+    <div>
+      <div className="relative aspect-[2000/1333] overflow-hidden rounded-xl shadow-[var(--shadow-card)]">
+        <img
+          src="/Elegant%20Global360%20Completion%20Certificate%20(1).png"
+          alt="Certificate of completion design for Global 360 Official (Private) Limited"
+          className="absolute inset-0 size-full"
+        />
+        <p className="absolute left-[12%] top-[44.5%] flex h-[7%] w-[76%] items-center justify-center overflow-hidden text-center font-serif italic font-semibold leading-tight text-[#4B0BC4]" style={{ fontSize: 'clamp(12px, 2.4vw, 38px)' }}>
+          {certificate.recipientName}
+        </p>
+        <p className="absolute left-[18%] top-[54.5%] flex h-[7%] w-[64%] items-center justify-center overflow-hidden text-center font-serif italic leading-tight text-[#111640]" style={{ fontSize: 'clamp(7px, 0.95vw, 14px)' }}>
+          {description}
+        </p>
+        <p className="absolute left-[13%] top-[78.8%] flex h-[2.5%] w-[24%] items-center justify-center overflow-hidden text-center font-serif font-semibold leading-none text-[#111640]" style={{ fontSize: 'clamp(7px, 0.95vw, 15px)' }}>
+          {formatDate(certificate.completionDate)}
+        </p>
+      </div>
+      <p className="mt-2 text-center text-xs text-muted">Issued by Global 360 Official (Private) Limited</p>
     </div>
   );
 }

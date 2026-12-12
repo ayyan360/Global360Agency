@@ -34,7 +34,7 @@ export default function RegisterPage() {
     setError(null);
     try {
       await signUp({ name, email, password });
-      toast.success('Welcome to Global360!');
+      toast.success('Welcome to Global 360 Official (Private) Limited!');
       navigate(safeNext(location.search) || '/student', { replace: true });
     } catch (err) {
       if (err.code === 'EMAIL_TAKEN') setFieldError('email', { message: err.message });

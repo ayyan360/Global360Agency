@@ -59,7 +59,7 @@ export async function getCourseCertificatePdfForUser(user, courseId) {
     pdf: await renderCertificatePdf({
       recipientName: certificate.recipientName,
       title: 'Course Completion Certificate',
-      description: `for successfully completing the course ${certificate.courseTitle}, in recognition of your dedication, hard work and valuable contribution to Global360 Agency.`,
+      description: `for successfully completing the course ${certificate.courseTitle}, in recognition of your dedication, hard work and valuable contribution to Global 360 Official (Private) Limited.`,
       completionDate: certificate.completionDate,
       certificateNumber: certificate.certificateNumber,
     }),

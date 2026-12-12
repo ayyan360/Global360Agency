@@ -19,10 +19,10 @@ export default function AboutPage() {
       <section className="bg-primary-50/60">
         <div className="container-page grid items-center gap-10 py-14 md:grid-cols-2">
           <div>
-            <p className="eyebrow">About Global360</p>
+            <p className="eyebrow">About Global 360 Official (Private) Limited</p>
             <h1 className="mt-3 text-4xl font-bold leading-tight">Practical learning, open to everyone</h1>
             <p className="mt-4 text-muted leading-7">
-              Global360 offers six-month subscriptions for self-paced video courses, live tutor-led learning, and practical internships. Learners can also purchase standalone course or internship access where available. Build a foundation through lessons, then prove your skills through real tasks reviewed by mentors.
+              Global 360 Official (Private) Limited offers six-month subscriptions for self-paced video courses, live tutor-led learning, and practical internships. Learners can also purchase standalone course or internship access where available. Build a foundation through lessons, then prove your skills through real tasks reviewed by mentors.
             </p>
           </div>
           <TeamIllustration className="mx-auto w-full max-w-md" />
@@ -91,7 +91,7 @@ export default function AboutPage() {
             ))}
           </div>
         )}
-        <p className="mt-3 text-xs text-muted">Figures are live counts from the Global360 database.</p>
+        <p className="mt-3 text-xs text-muted">Figures are live counts from the Global 360 Official (Private) Limited database.</p>
         <div className="mt-10 flex flex-wrap gap-3">
           <ButtonLink to="/courses">Browse courses</ButtonLink>
           <ButtonLink to="/internship" variant="secondary">Explore the internship</ButtonLink>

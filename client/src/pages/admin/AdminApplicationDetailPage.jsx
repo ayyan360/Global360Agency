@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { useApi } from '../../hooks/useApi.js';
 import { useDocumentTitle } from '../../hooks/useCommon.js';
-import { api } from '../../services/api.js';
+import { api, apiUrl } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Alert, Button, ButtonLink, Card, ErrorState, KeyValue, PageHeader, PageLoader, SectionHeader, StatusBadge, Textarea } from '../../components/common/ui.jsx';
 import { formatDate, formatDateTime } from '../../utils/format.js';
@@ -35,7 +35,11 @@ export default function AdminApplicationDetailPage() {
     setBusy(status);
     try {
       await api.post(`/admin/internship-applications/${id}/decision`, { status, publicFeedback: publicFeedback || undefined, internalNotes: notes || undefined });
-      toast.success(status === 'approved' ? 'Application approved and enrollment created.' : 'Application updated.');
+      toast.success(status === 'approved'
+        ? a.passPayment?.status === 'pending'
+          ? 'Application and internship pass approved; enrollment created.'
+          : 'Application approved and enrollment created.'
+        : 'Application updated.');
       setPublicFeedback('');
       reload();
     } catch (err) {
@@ -46,6 +50,7 @@ export default function AdminApplicationDetailPage() {
   };
 
   const options = TRANSITIONS[a.status] || [];
+  const passPending = a.passPayment?.status === 'pending';
   return (
     <div className="space-y-6">
       <PageHeader breadcrumbs={[{ to: '/admin/internship-applications', label: 'Applications' }, { label: a.fullName }]} title={a.fullName} description={<span className="inline-flex items-center gap-2"><StatusBadge status={a.status} /> Applied {formatDateTime(a.createdAt)} for {a.program.title}</span>} />
@@ -70,6 +75,26 @@ export default function AdminApplicationDetailPage() {
               <section><h3 className="font-semibold">Experience</h3><p className="mt-1 whitespace-pre-line text-muted">{a.experience || '—'}</p></section>
             </div>
           </Card>
+          {a.passPayment && (
+            <Card>
+              <SectionHeader title="Internship pass payment" description={`PKR ${Number(a.passPayment.amount).toLocaleString()} · submitted ${formatDateTime(a.passPayment.submittedAt)}`} />
+              <div className="flex flex-wrap items-start gap-4">
+                <a href={apiUrl(a.passPayment.receiptUrl)} target="_blank" rel="noopener noreferrer" aria-label="Open internship pass payment receipt">
+                  <img
+                    src={apiUrl(a.passPayment.receiptUrl)}
+                    crossOrigin="use-credentials"
+                    alt="Internship pass payment receipt"
+                    className="h-32 w-48 rounded-lg border border-line bg-page object-contain"
+                  />
+                </a>
+                <div className="space-y-2 text-sm">
+                  <p>Status: <StatusBadge status={a.passPayment.status} /></p>
+                  {a.passPayment.reviewNote && <p className="text-muted">Previous review: {a.passPayment.reviewNote}</p>}
+                  {passPending && <p className="max-w-sm text-muted">Approving this application will also approve this pass receipt. No separate payment review is needed.</p>}
+                </div>
+              </div>
+            </Card>
+          )}
         </div>
         <div className="space-y-4">
           <Card>
@@ -85,11 +110,16 @@ export default function AdminApplicationDetailPage() {
                 <ButtonLink to={`/admin/internship-participants/${a.enrollment.id}`} size="sm" variant="outline" className="mt-2">View participant</ButtonLink>
               </Alert>
             )}
+            {passPending && options.includes('approved') && (
+              <Alert tone="info" className="mb-4" title="One approval covers both">
+                Approving this application also approves the pending internship pass receipt.
+              </Alert>
+            )}
             {options.length ? (
               <div className="space-y-4">
                 <Textarea label="Feedback to applicant (visible to them)" rows={3} value={publicFeedback} onChange={(e) => setPublicFeedback(e.target.value)} />
                 <div className="grid grid-cols-2 gap-2">
-                  {options.map((s) => <Button key={s} variant={VARIANTS[s]} loading={busy === s} disabled={Boolean(busy)} onClick={() => (s === 'rejected' ? setConfirmReject(true) : decide(s))} className={s === 'approved' ? 'col-span-2' : ''}>{LABELS[s]}</Button>)}
+                  {options.map((s) => <Button key={s} variant={VARIANTS[s]} loading={busy === s} disabled={Boolean(busy)} onClick={() => (s === 'rejected' ? setConfirmReject(true) : decide(s))} className={s === 'approved' ? 'col-span-2' : ''}>{s === 'approved' && passPending ? 'Approve application & pass' : LABELS[s]}</Button>)}
                 </div>
               </div>
             ) : (

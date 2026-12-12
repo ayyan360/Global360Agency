@@ -4,6 +4,7 @@ import {
   Course,
   CourseModule,
   Lesson,
+  CourseLiveSession,
   User,
   Review,
   CourseEnrollment,
@@ -14,6 +15,7 @@ import { notFound } from '../utils/errors.js';
 import { toLimitOffset, pageMeta, likeTerm } from '../utils/pagination.js';
 import { can } from '../utils/permissions.js';
 import { youtubeThumbnailUrl } from '../utils/youtube.js';
+import { nextCourseBatchStartDate } from '../utils/courseBatches.js';
 import { hasSubscriptionAccess } from './subscriptionService.js';
 
 /** SQL fragments for per-course aggregates, computed in the database (never invented). */
@@ -154,6 +156,12 @@ export async function getCourseDetail(slug, user) {
 
   const plain = course.get({ plain: true });
   const lessonIds = plain.modules.flatMap((m) => m.lessons.map((l) => l.id));
+  const nextLiveBatchStartDate = nextCourseBatchStartDate();
+  const nextLiveBatchSessions = await CourseLiveSession.findAll({
+    where: { courseId: course.id, batchStartDate: nextLiveBatchStartDate },
+    attributes: ['id', 'title', 'startsAt', 'durationMinutes'],
+    order: [['startsAt', 'ASC']],
+  });
 
   let enrollment = null;
   let completedLessonIds = [];
@@ -208,6 +216,8 @@ export async function getCourseDetail(slug, user) {
     language: plain.language,
     videoCourseFee: course.videoCourseFee,
     liveCourseFee: course.liveCourseFee,
+    nextLiveBatchStartDate,
+    nextLiveBatchSessions,
     certificateFee: course.certificateFee,
     updatedAt: plain.updatedAt,
     instructor: plain.instructor,
@@ -228,6 +238,7 @@ export async function getCourseDetail(slug, user) {
         id: enrollment.id,
         status: enrollment.status,
         learningMode: enrollment.learningMode,
+        batchStartDate: enrollment.batchStartDate,
         paymentStatus: enrollment.paymentStatus,
         accessActive: enrollment.paymentStatus === 'approved' || subscriptionAccess || freeAccess,
         videoSubscriptionAccess,

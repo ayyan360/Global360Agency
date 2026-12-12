@@ -11,6 +11,7 @@ import {
   hasProgramEnded,
   hasProgramStarted,
   totalWeeks,
+  programDuration,
   enrollmentPeriod,
   taskScheduleForEnrollment,
   dateForWeekSlot,
@@ -117,12 +118,29 @@ describe('Internship scheduling', () => {
     assert.equal(hasProgramStarted(program, DateTime.fromISO('2026-11-02T00:00:00', { zone: 'Asia/Karachi' }).toJSDate()), true);
   });
 
-  it('creates a three-calendar-month enrollment period in the program timezone', () => {
+  it('creates an enrollment period matching the exact program template duration', () => {
     const enrolledAt = DateTime.fromISO('2026-11-02T22:30:00Z').toJSDate();
     assert.deepEqual(enrollmentPeriod(program, enrolledAt), {
       startDate: '2026-11-03',
-      endDate: '2027-02-02',
+      endDate: '2027-01-23',
     });
+  });
+
+  it('calculates and preserves fractional-month internship durations', () => {
+    const oneAndHalfMonths = { ...program, startDate: '2026-01-01', endDate: '2026-02-14' };
+    assert.deepEqual(programDuration(oneAndHalfMonths), {
+      days: 45,
+      months: 1.5,
+      label: '45 days (about 1.5 months)',
+    });
+    assert.deepEqual(enrollmentPeriod(oneAndHalfMonths, new Date('2027-04-15T12:00:00Z')), {
+      startDate: '2027-04-15',
+      endDate: '2027-05-29',
+    });
+
+    const twoMonths = { ...program, startDate: '2026-01-01', endDate: '2026-02-28' };
+    assert.equal(programDuration(twoMonths).months, 2);
+    assert.equal(programDuration(twoMonths).label, '59 days (about 2 months)');
   });
 
   it('scales task dates and times to an enrollment while preserving the template task', () => {

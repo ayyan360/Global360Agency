@@ -15,7 +15,7 @@ import { uniqueSlug } from '../../utils/slug.js';
 import { toLimitOffset, pageMeta, likeTerm } from '../../utils/pagination.js';
 import { audit } from '../auditService.js';
 import { programPolicy } from './policy.js';
-import { programDays, isValidTimezone, totalWeeks, computeTaskTimes } from './scheduleService.js';
+import { programDays, isValidTimezone, totalWeeks, computeTaskTimes, programDuration } from './scheduleService.js';
 import { removeStoredTaskPdfs } from './taskAttachmentService.js';
 import { getInternshipAccessSummary } from '../subscriptionService.js';
 import { evaluateEndedEnrollments } from './certificateService.js';
@@ -34,6 +34,7 @@ async function enrolledCount(programId, transaction) {
 export function serializeProgram(program, extra = {}) {
   const p = program.get({ plain: true });
   const policy = programPolicy(program);
+  const duration = programDuration(program);
   return {
     id: p.id,
     title: p.title,
@@ -41,8 +42,10 @@ export function serializeProgram(program, extra = {}) {
     shortDescription: p.shortDescription,
     description: p.description,
     track: p.track,
-    durationMonths: p.durationMonths,
-    durationWeeks: p.durationWeeks,
+    durationMonths: duration.months,
+    durationWeeks: Math.ceil(duration.days / 7),
+    durationDays: duration.days,
+    durationLabel: duration.label,
     startDate: p.startDate,
     endDate: p.endDate,
     applicationOpenAt: null,
@@ -76,7 +79,6 @@ export async function listPublicPrograms() {
     const seatsTaken = p.capacity ? await enrolledCount(p.id) : null;
     out.push(
       serializeProgram(p, {
-        durationMonths: 3,
         startDate: null,
         endDate: null,
         applicationWindow: applicationWindow(p),
@@ -111,7 +113,7 @@ export async function getPublicProgram(slug, user) {
     };
   }
   return serializeProgram(program, {
-    ...(user?.role === 'admin' ? {} : { durationMonths: 3, startDate: null, endDate: null }),
+    ...(user?.role === 'admin' ? {} : { startDate: null, endDate: null }),
     applicationWindow: applicationWindow(program),
     seatsRemaining: program.capacity ? Math.max(0, program.capacity - seatsTaken) : null,
     schedule: {

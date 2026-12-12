@@ -2,7 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
 import { resetDatabase, createUser, agentFor, createCourse, createProgram, closeDb, PNG_BYTES } from './helpers.js';
-import { Subscription } from '../src/models/index.js';
+import { InternshipEnrollment, Subscription } from '../src/models/index.js';
 import { createSubscriptionPurchase, hasInternshipAccess, hasSubscriptionAccess } from '../src/services/subscriptionService.js';
 
 describe('Six-month subscriptions and standalone access', () => {
@@ -172,7 +172,7 @@ describe('Six-month subscriptions and standalone access', () => {
     assert.equal(await Subscription.count({ where: { userId: student.id, status: 'pending' } }), 1);
   });
 
-  it('limits internship subscription access to Standard and Premium and exposes standalone pass pricing', async () => {
+  it('reviews a pending internship pass together with its application', async () => {
     const program = await createProgram({ accessFee: 2200 });
     const basic = await createUser('student', { subscriptionPlan: 'basic' });
     const basicAgent = await agentFor(basic);
@@ -202,15 +202,50 @@ describe('Six-month subscriptions and standalone access', () => {
       .post(`/api/student/internships/${program.id}/access/payment-receipt`)
       .attach('receipt', PNG_BYTES, { filename: 'internship-pass.png', contentType: 'image/png' });
     assert.equal(receipt.status, 201);
-    const requests = await admin.get('/api/admin/certificate-payments?paymentPurpose=internship_access&status=pending');
-    assert.equal(requests.status, 200);
-    assert.equal(requests.body.data[0].certificate.title, program.title);
-    assert.equal((await admin.post(`/api/admin/certificate-payments/${receipt.body.data.id}/review`).send({ decision: 'approve' })).status, 200);
-    assert.equal((await basicAgent.get(`/api/student/internships/${program.id}/access`)).body.data.entitled, true);
-    const applied = await basicAgent.post(`/api/internships/${program.id}/applications`).send({
+    const application = await basicAgent.post(`/api/internships/${program.id}/applications`).send({
       fullName: basic.name,
       motivation: 'I want to gain practical experience with real projects and feedback.',
     });
-    assert.equal(applied.status, 201);
+    assert.equal(application.status, 201);
+    assert.equal(application.body.data.status, 'pending');
+
+    const requests = await admin.get('/api/admin/certificate-payments?paymentPurpose=internship_access&status=pending');
+    assert.equal(requests.status, 200);
+    assert.equal(requests.body.data[0].certificate.title, program.title);
+    assert.equal(requests.body.data[0].applicationReviewUrl, `/admin/internship-applications/${application.body.data.id}`);
+    assert.equal((await admin.post(`/api/admin/certificate-payments/${receipt.body.data.id}/review`).send({ decision: 'approve' })).status, 409);
+
+    const detail = await admin.get(`/api/admin/internship-applications/${application.body.data.id}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.body.data.passPayment.status, 'pending');
+    assert.equal((await admin.get(`/api${detail.body.data.passPayment.receiptUrl}`)).status, 200);
+
+    const decision = await admin.post(`/api/admin/internship-applications/${application.body.data.id}/decision`).send({ status: 'approved' });
+    assert.equal(decision.status, 200);
+    assert.equal(decision.body.data.application.status, 'approved');
+    assert.ok(decision.body.data.enrollment);
+    const approvedPayment = await admin.get('/api/admin/certificate-payments?paymentPurpose=internship_access&status=approved');
+    assert.equal(approvedPayment.body.data[0].id, receipt.body.data.id);
+    assert.equal((await basicAgent.get(`/api/student/internships/${program.id}/access`)).body.data.entitled, true);
+  });
+
+  it('auto-approves an application when its standalone pass was approved earlier', async () => {
+    const program = await createProgram({ accessFee: 2200 });
+    const student = await createUser('student', { withSubscription: false });
+    const learner = await agentFor(student);
+    const admin = await agentFor(await createUser('admin'));
+    const receipt = await learner
+      .post(`/api/student/internships/${program.id}/access/payment-receipt`)
+      .attach('receipt', PNG_BYTES, { filename: 'internship-pass.png', contentType: 'image/png' });
+    assert.equal(receipt.status, 201);
+    assert.equal((await admin.post(`/api/admin/certificate-payments/${receipt.body.data.id}/review`).send({ decision: 'approve' })).status, 200);
+
+    const application = await learner.post(`/api/internships/${program.id}/applications`).send({
+      fullName: student.name,
+      motivation: 'I want to gain practical experience with real projects and feedback.',
+    });
+    assert.equal(application.status, 201);
+    assert.equal(application.body.data.status, 'approved');
+    assert.equal(await InternshipEnrollment.count({ where: { userId: student.id, programId: program.id } }), 1);
   });
 });

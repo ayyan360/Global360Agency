@@ -3,7 +3,7 @@ import { useApi } from '../../hooks/useApi.js';
 import { useDocumentTitle, useQueryState } from '../../hooks/useCommon.js';
 import { api, apiUrl } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { Button, PageHeader, StatusBadge } from '../../components/common/ui.jsx';
+import { Button, ButtonLink, PageHeader, StatusBadge } from '../../components/common/ui.jsx';
 import { ConfirmDialog } from '../../components/common/Modal.jsx';
 import { DataTable } from '../../components/common/DataTable.jsx';
 import { FilterBar, FilterSelect } from '../../components/admin/AdminKit.jsx';
@@ -86,7 +86,7 @@ export default function AdminPaymentsPage() {
           { key: 'certificate', header: 'Item', render: (p) => <div><p className="font-medium">{p.certificate.title}</p><p className="text-xs text-muted">{p.paymentPurpose === 'course_enrollment' ? 'Course access' : p.paymentPurpose === 'subscription' ? 'Six-month subscription' : p.paymentPurpose === 'internship_access' ? 'Standalone internship pass' : `${p.certificateType} certificate`} · PKR {Number(p.certificate.fee).toLocaleString()}</p>{p.certificate.number && <p className="font-mono text-[11px] text-muted">{p.certificate.number}</p>}</div> },
           { key: 'submittedAt', header: 'Receipt', render: (p) => <a href={apiUrl(`/admin/certificate-payments/${p.id}/receipt`)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${p.user.name}'s private payment receipt`}><img src={apiUrl(`/admin/certificate-payments/${p.id}/receipt`)} crossOrigin="use-credentials" alt="Payment receipt" className="h-16 w-24 rounded-lg border border-line bg-page object-contain" /></a> },
           { key: 'status', header: 'Status', render: (p) => <div><StatusBadge status={p.status} />{p.reviewNote && <p className="mt-1 max-w-48 text-xs text-muted">{p.reviewNote}</p>}</div> },
-          { key: 'actions', header: 'Actions', render: (p) => p.status === 'pending' ? <div className="flex gap-2"><Button size="sm" onClick={() => reviewPayment(p, 'approve')}>Approve</Button><Button size="sm" variant="outline" onClick={() => setRejecting(p)}>Reject</Button></div> : <span className="text-xs text-muted">{p.reviewedAt ? formatDate(p.reviewedAt) : '—'}</span> },
+          { key: 'actions', header: 'Actions', render: (p) => p.applicationReviewUrl ? <ButtonLink to={p.applicationReviewUrl} size="sm" variant="outline">Review application</ButtonLink> : p.status === 'pending' ? <div className="flex gap-2"><Button size="sm" onClick={() => reviewPayment(p, 'approve')}>Approve</Button><Button size="sm" variant="outline" onClick={() => setRejecting(p)}>Reject</Button></div> : <span className="text-xs text-muted">{p.reviewedAt ? formatDate(p.reviewedAt) : '—'}</span> },
         ]}
       />
       <ConfirmDialog

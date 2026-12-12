@@ -155,7 +155,7 @@ export function samplePrograms(dates) {
       capacity: 50,
       objectives: ['Build responsive, accessible web pages', 'Create interactive interfaces with React', 'Develop REST APIs with Node.js and Express', 'Work with a PostgreSQL database', 'Ship a capstone project to your portfolio'],
       skills: ['HTML', 'CSS', 'JavaScript', 'React', 'Node.js', 'PostgreSQL', 'Git'],
-      eligibility: ['Basic familiarity with computers and the internet', 'Able to commit around 2–3 hours per working day', 'Access to a computer and a stable internet connection', 'Completion of a Global360 web course is recommended but not required'],
+      eligibility: ['Basic familiarity with computers and the internet', 'Able to commit around 2–3 hours per working day', 'Access to a computer and a stable internet connection', 'Completion of a Global 360 Official (Private) Limited web course is recommended but not required'],
       weeklyCurriculum: weeklyCurriculum('Web Development'),
       status: 'published',
       holidays: [],

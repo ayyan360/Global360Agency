@@ -280,7 +280,7 @@ export async function revokeCertificate(admin, certificateId, reason, { ip } = {
         userId: enrollment.userId,
         type: 'certificate_revoked',
         title: 'Certificate revoked',
-        message: `Your certificate ${cert.certificateNumber} has been revoked. Contact Global360 support for details.`,
+        message: `Your certificate ${cert.certificateNumber} has been revoked. Contact Global 360 Official (Private) Limited support for details.`,
         resourceType: 'InternshipCertificate',
         resourceId: cert.id,
         link: '/student/internship/certificate',

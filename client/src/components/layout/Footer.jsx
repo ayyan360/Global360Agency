@@ -76,7 +76,7 @@ export function Footer() {
       </div>
       <div className="border-t border-line">
         <div className="container-page flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-muted">
-          <p>© {new Date().getFullYear()} Global360. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Global 360 Official (Private) Limited</p>
           <p>Learn • Grow • Succeed</p>
         </div>
       </div>

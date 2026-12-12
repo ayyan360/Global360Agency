@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 
 export function useDocumentTitle(title) {
   useEffect(() => {
-    document.title = title ? `${title} | Global360` : 'Global360 — Learn, Grow and Build Your Future';
+    document.title = title ? `${title} | Global 360 Official (Private) Limited` : 'Global 360 Official (Private) Limited — Learn, Grow and Build Your Future';
   }, [title]);
 }
 

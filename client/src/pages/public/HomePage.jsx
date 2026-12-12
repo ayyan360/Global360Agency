@@ -51,7 +51,7 @@ export default function HomePage() {
                 <span className="grid size-10 place-items-center rounded-full bg-primary-light text-primary transition-colors group-hover:bg-primary group-hover:text-white">
                   <CirclePlay className="size-5" aria-hidden="true" />
                 </span>
-                How Global360 works
+                How Global 360 Official (Private) Limited works
               </button>
             </div>
           </div>
@@ -112,9 +112,9 @@ export default function HomePage() {
           <div className="pointer-events-none absolute -bottom-28 left-1/3 size-64 rounded-full bg-white/5" aria-hidden="true" />
           <div className="relative grid items-center gap-8 md:grid-cols-[1.3fr_1fr]">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-200">Standard and Premium access · 3 months · Mon–Fri</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-200">Standard and Premium access · Flexible duration · Mon–Fri</p>
               <h2 id="intern-banner" className="mt-3 text-2xl font-bold text-white sm:text-3xl">
-                Start Your Career With a Global360 Internship
+                Start Your Career With an Internship at Global 360 Official (Private) Limited
               </h2>
               <p className="mt-3 max-w-xl text-sm leading-6 text-primary-100">
                 Apply for free when no access fee is set, use Standard/Premium access, or buy a standalone pass. Complete practical tasks with mentor feedback and work toward a verifiable certificate. Eligible live-course graduates can redeem a one-time voucher.
@@ -137,10 +137,10 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Why Global360 */}
+      {/* Why Global 360 Official (Private) Limited */}
       <section className="container-page py-16" aria-labelledby="why-heading">
         <div className="mx-auto mb-10 max-w-2xl text-center">
-          <p className="eyebrow">Why Global360</p>
+          <p className="eyebrow">Why Global 360 Official (Private) Limited</p>
           <h2 id="why-heading" className="section-title mt-2">
             Learning that leads somewhere
           </h2>
@@ -174,7 +174,7 @@ export default function HomePage() {
         )}
       </section>
 
-      <Modal open={videoOpen} onClose={() => setVideoOpen(false)} title="How Global360 works" size="md">
+      <Modal open={videoOpen} onClose={() => setVideoOpen(false)} title="How Global 360 Official (Private) Limited works" size="md">
         <ol className="space-y-4">
           {[
             ['Create an account', 'Sign up in under a minute, then choose free access, a standalone option, or an optional learning plan.'],

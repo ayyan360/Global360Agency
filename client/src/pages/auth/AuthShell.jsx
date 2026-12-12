@@ -15,7 +15,7 @@ export function AuthShell({ title, subtitle, children }) {
           <p className="mt-3 max-w-sm text-muted">{subtitle}</p>
           <SeatedLearnerIllustration className="mt-6 w-full max-w-[380px]" />
         </div>
-        <p className="text-xs text-muted">© {new Date().getFullYear()} Global360</p>
+        <p className="text-xs text-muted">© {new Date().getFullYear()} Global 360 Official (Private) Limited</p>
       </aside>
       <main id="main" className="flex flex-col px-5 py-8 sm:px-10">
         <div className="lg:hidden">
@@ -32,7 +32,7 @@ export function AuthShell({ title, subtitle, children }) {
           </div>
           {children}
           <p className="mt-8 text-center text-xs text-muted">
-            <Link to="/" className="hover:text-primary">← Back to Global360</Link>
+            <Link to="/" className="hover:text-primary">← Back to Global 360 Official (Private) Limited</Link>
           </p>
         </div>
       </main>

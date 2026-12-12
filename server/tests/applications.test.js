@@ -52,6 +52,18 @@ describe('Internship applications', () => {
     assert.equal(res.status, 201);
   });
 
+  it('exposes the actual internship length to public program pages', async () => {
+    const shortProgram = await createProgram({ startDate: '2026-01-01', endDate: '2026-02-14' });
+    const learner = await agentFor(await createUser('student', { withSubscription: false }));
+    const response = await learner.get(`/api/internships/${shortProgram.slug}`);
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.durationDays, 45);
+    assert.equal(response.body.data.durationMonths, 1.5);
+    assert.equal(response.body.data.durationLabel, '45 days (about 1.5 months)');
+    assert.equal(response.body.data.startDate, null, 'template dates remain hidden from public program pages');
+  });
+
   it('approves an application and creates exactly one enrollment, transactionally', async () => {
     const student = await createUser('student', { withSubscription: false });
     const s = await agentFor(student);
@@ -109,7 +121,10 @@ describe('Internship applications', () => {
       assert.ok(enrollment, `${plan} subscribers are enrolled without staff review`);
       const expectedStart = DateTime.fromJSDate(enrollment.enrolledAt, { zone: program.timezone }).startOf('day');
       assert.equal(enrollment.startDate, expectedStart.toISODate());
-      assert.equal(enrollment.endDate, expectedStart.plus({ months: 3 }).minus({ days: 1 }).toISODate());
+      const durationDays = Math.floor(
+        (Date.parse(`${program.endDate}T00:00:00Z`) - Date.parse(`${program.startDate}T00:00:00Z`)) / 86400000
+      ) + 1;
+      assert.equal(enrollment.endDate, expectedStart.plus({ days: durationDays - 1 }).toISODate());
       const dashboard = await learner.get('/api/student/internship');
       assert.equal(dashboard.body.data.enrollment.program.id, program.id);
     }

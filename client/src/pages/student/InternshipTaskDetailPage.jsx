@@ -223,7 +223,7 @@ export default function InternshipTaskDetailPage() {
           <Card className="bg-primary-50">
             <HelpCircle className="size-6 text-primary" aria-hidden="true" />
             <h2 className="mt-2 font-semibold">Need help?</h2>
-            <p className="mt-1 text-sm text-muted">Contact the Global360 team if something about the task is unclear.</p>
+            <p className="mt-1 text-sm text-muted">Contact Global 360 Official (Private) Limited if something about the task is unclear.</p>
             <ButtonLink to="/contact?subject=Internship%20program" variant="outline" size="sm" className="mt-3">Contact support</ButtonLink>
           </Card>
         </aside>

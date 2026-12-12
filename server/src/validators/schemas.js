@@ -206,6 +206,7 @@ export const lessonBody = z.object({
 export const courseLiveSessionBody = z.object({
   title: trimmed(2, 160, 'Title'),
   startsAt: z.iso.datetime({ offset: true }),
+  batchStartDate: isoDate.refine((date) => date.endsWith('-01') || date.endsWith('-16'), 'Choose a batch start date on the 1st or 16th of a month.'),
   durationMinutes: z.coerce.number().int().min(15).max(480).default(60),
   meetingUrl: z.string().trim().url().max(500).refine((value) => /^https:\/\/meet\.google\.com\//i.test(value), 'Enter a Google Meet link.'),
 });

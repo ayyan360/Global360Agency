@@ -19,6 +19,7 @@ import { notFound, forbidden, conflict, unauthorized } from '../utils/errors.js'
 import { canManageCourse, firstLessonVideoAttribute, serializeCourseCard } from './courseService.js';
 import { certificatePaymentSummary, courseEnrollmentPaymentSummary } from './certificatePaymentService.js';
 import { youtubeThumbnailUrl } from '../utils/youtube.js';
+import { nextCourseBatchStartDate } from '../utils/courseBatches.js';
 import { hasSubscriptionAccess } from './subscriptionService.js';
 
 /** Per-course lesson totals and completed counts for a user, straight from PostgreSQL. */
@@ -71,6 +72,7 @@ export async function enrollInCourse(user, courseId, learningMode = 'video') {
   const included = await hasSubscriptionAccess(user.id, learningMode === 'live' ? 'premium' : 'basic');
   const fee = included ? 0 : Number(learningMode === 'live' ? course.liveCourseFee : course.videoCourseFee);
   const paymentRequired = !included && fee > 0;
+  const batchStartDate = learningMode === 'live' ? nextCourseBatchStartDate() : null;
   const existing = await CourseEnrollment.findOne({ where: { userId: user.id, courseId: course.id } });
   if (existing) {
     if (existing.learningMode !== learningMode) throw conflict('You are already enrolled using a different learning option.');
@@ -78,7 +80,11 @@ export async function enrollInCourse(user, courseId, learningMode = 'video') {
       throw conflict('You are already enrolled in this course.', { code: 'ALREADY_ENROLLED' });
     }
     if (existing.paymentStatus === 'not_required' && paymentRequired) {
-      await existing.update({ courseFeeAmount: fee, paymentStatus: 'pending' });
+      await existing.update({
+        courseFeeAmount: fee,
+        paymentStatus: 'pending',
+        ...(existing.learningMode === 'live' && !existing.batchStartDate ? { batchStartDate } : {}),
+      });
       return { enrollment: existing, course };
     }
     if (existing.paymentStatus === 'not_required' && !paymentRequired) {
@@ -93,6 +99,7 @@ export async function enrollInCourse(user, courseId, learningMode = 'video') {
       courseId: course.id,
       courseFeeAmount: fee,
       learningMode,
+      batchStartDate,
       paymentStatus: paymentRequired ? 'pending' : 'not_required',
       status: 'active',
     });
@@ -367,15 +374,26 @@ async function enrolledCourses(userId) {
       certificate: e.certificate ? e.certificate.toJSON() : null,
       certificatePayment: e.certificate ? paymentByEnrollment.get(e.id) : null,
       learningMode: e.learningMode,
+      batchStartDate: e.batchStartDate,
       paymentStatus: e.paymentStatus,
       accessActive: e.paymentStatus === 'approved' || subscriptionAccess || freeAccess,
       liveCoursePayment: e.paymentStatus === 'pending' && !subscriptionAccess
         ? await courseEnrollmentPaymentSummary(e, userId, e.courseFeeAmount)
         : null,
       liveSessions: e.learningMode === 'live' && (e.paymentStatus === 'approved' || subscriptionAccess || freeAccess)
-        ? (await CourseLiveSession.findAll({ where: { courseId: e.courseId }, order: [['startsAt', 'ASC']] })).map((session) => ({
+        ? (await CourseLiveSession.findAll({
+            where: {
+              courseId: e.courseId,
+              [Op.or]: [
+                { batchStartDate: null },
+                ...(e.batchStartDate ? [{ batchStartDate: e.batchStartDate }] : []),
+              ],
+            },
+            order: [['startsAt', 'ASC']],
+          })).map((session) => ({
             id: session.id,
             title: session.title,
+            batchStartDate: session.batchStartDate,
             startsAt: session.startsAt,
             durationMinutes: session.durationMinutes,
             meetingUrl: session.meetingUrl,

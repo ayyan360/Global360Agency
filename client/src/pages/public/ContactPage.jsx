@@ -73,7 +73,7 @@ export default function ContactPage() {
             <div className="mt-6 flex flex-col items-center py-10 text-center" role="status">
               <CheckCircle2 className="size-12 text-success" aria-hidden="true" />
               <p className="mt-4 text-lg font-semibold">Message sent</p>
-              <p className="mt-1 max-w-sm text-sm text-muted">Thank you for contacting Global360. We've received your message and will reply by email.</p>
+              <p className="mt-1 max-w-sm text-sm text-muted">Thank you for contacting Global 360 Official (Private) Limited. We've received your message and will reply by email.</p>
               <Button variant="outline" className="mt-6" onClick={() => setSent(false)}>Send another message</Button>
             </div>
           ) : (

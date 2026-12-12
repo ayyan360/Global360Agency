@@ -4,7 +4,7 @@ import { audit } from './auditService.js';
 
 export async function redeemCourseCompletionVoucher(user, rawCode) {
   const code = String(rawCode || '').trim().toUpperCase();
-  if (!/^G360-[A-F0-9]{16}$/.test(code)) throw badRequest('Enter a valid Global360 course-completion voucher.');
+  if (!/^G360-[A-F0-9]{16}$/.test(code)) throw badRequest('Enter a valid Global 360 Official (Private) Limited course-completion voucher.');
 
   return sequelize.transaction(async (transaction) => {
     const voucherOwner = await CourseCompletionVoucher.findOne({

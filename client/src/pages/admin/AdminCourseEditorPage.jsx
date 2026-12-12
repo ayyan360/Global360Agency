@@ -167,6 +167,7 @@ function Enrollments({ courseId, curriculumLocked }) {
         columns={[
           { key: 'user', header: 'Student', render: (e) => <span><b className="font-medium">{e.user?.name}</b><br /><span className="text-xs text-muted">{e.user?.email}</span></span> },
           { key: 'enrolledAt', header: 'Enrolled', render: (e) => formatDate(e.enrolledAt) },
+          { key: 'batchStartDate', header: 'Live batch', render: (e) => e.learningMode === 'live' ? formatDate(e.batchStartDate) : '—' },
           { key: 'progress', header: 'Progress', render: (e) => `${e.progress ?? 0}%` },
           { key: 'learningMode', header: 'Learning', render: (e) => e.learningMode === 'live' ? `Live tutor · PKR ${Number(e.courseFeeAmount).toLocaleString()}` : 'Video lessons' },
           { key: 'paymentStatus', header: 'Access', render: (e) => e.paymentStatus === 'not_required' ? 'Subscription included' : <StatusBadge status={e.paymentStatus} /> },
