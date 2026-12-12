@@ -21,7 +21,7 @@ export default function MyCoursesPage() {
   const downloadCertificate = async (courseId, courseTitle) => {
     setDownloadingCourseId(courseId);
     try {
-      await downloadFile(`/student/courses/${courseId}/certificate/download`, `Course Completion - ${courseTitle} - Global360.pdf`);
+      await downloadFile(`/student/courses/${courseId}/certificate/download`, `Course Completion - ${courseTitle} - Global 360 Official (Private) Limited.pdf`);
     } catch (err) {
       toast.error(err.message);
     } finally {

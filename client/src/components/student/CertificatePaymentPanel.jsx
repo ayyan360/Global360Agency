@@ -12,6 +12,9 @@ export function CertificatePaymentPanel({
   receiptEndpoint = `/student/certificate-payments/${certificateType}/${certificateId}/receipt`,
   heading = 'Your certificate is ready',
   paymentLabel = 'certificate fee',
+  reviewMessage = 'Our team must approve it before access is granted.',
+  pendingMessage = 'Your payment receipt was submitted. Our team will review it within 24 hours. Access will be granted after approval.',
+  successMessage = 'Receipt submitted. Our team will review your payment within 24 hours.',
 }) {
   const toast = useToast();
   const [file, setFile] = useState(null);
@@ -46,7 +49,7 @@ export function CertificatePaymentPanel({
       body.append('receipt', file);
       await api.post(receiptEndpoint, body);
       setFile(null);
-      toast.success('Receipt submitted. Our team will review your payment within 24 hours.');
+      toast.success(successMessage);
       await onSubmitted?.();
     } catch (requestError) {
       setError(requestError.message || 'The payment receipt could not be uploaded.');
@@ -64,14 +67,14 @@ export function CertificatePaymentPanel({
         <div>
           <h3 className="font-semibold">{heading}</h3>
           <p className="mt-1 text-sm text-muted">
-            Submit the {paymentLabel} of <strong className="text-ink">{payment.currency} {Number(payment.amount).toLocaleString()}</strong> using the instructions below, then upload an image of your payment receipt. Our team must approve it before access is granted.
+            Submit the {paymentLabel} of <strong className="text-ink">{payment.currency} {Number(payment.amount).toLocaleString()}</strong> using the instructions below, then upload an image of your payment receipt. {reviewMessage}
           </p>
         </div>
       </div>
 
       {payment.status === 'pending' && (
         <Alert tone="info" className="mt-4">
-          Your payment receipt was submitted. Our team will review it within 24 hours. Access will be granted after approval.
+          {pendingMessage}
         </Alert>
       )}
 

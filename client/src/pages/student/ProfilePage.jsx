@@ -68,7 +68,7 @@ export default function ProfilePage() {
             <KeyValue label="Role">{titleCase(user.role)}</KeyValue>
             <KeyValue label="Member since">{formatDate(user.createdAt)}</KeyValue>
           </dl>
-          <p className="mt-4 text-xs text-muted">Your role and assessment results can only be changed by Global360 staff.</p>
+          <p className="mt-4 text-xs text-muted">Your role and assessment results can only be changed by Global 360 Official (Private) Limited staff.</p>
         </Card>
 
         <div className="space-y-6">

@@ -15,14 +15,14 @@ export function Logo({ to = '/', className = '', light = false, size = 'md' }) {
     <span className={`inline-flex items-center ${className}`}>
       <img
         src="/Logo.png"
-        alt={to ? '' : 'Global360'}
+        alt={to ? '' : 'Global 360 Official (Private) Limited'}
         className={`${height} w-auto ${light ? 'brightness-0 invert' : ''}`}
       />
     </span>
   );
   if (!to) return content;
   return (
-    <Link to={to} aria-label="Global360 home" className="inline-flex rounded-lg">
+    <Link to={to} aria-label="Global 360 Official (Private) Limited home" className="inline-flex rounded-lg">
       {content}
     </Link>
   );

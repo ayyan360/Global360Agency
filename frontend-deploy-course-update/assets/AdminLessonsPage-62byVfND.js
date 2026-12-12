@@ -1,0 +1,1 @@
+import{t as e}from"./react-ChR4LSfQ.js";import{n as t}from"./useCommon-DwSFozbO.js";import{CourseContentPicker as n}from"./AdminModulesPage-C6utFLjV.js";var r=e();function i(){return t(`Lessons`),(0,r.jsx)(n,{title:`Lessons`,description:`Manage lessons: titles, video links, durations, preview access and order.`})}export{i as default};

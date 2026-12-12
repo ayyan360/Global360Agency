@@ -53,7 +53,7 @@ async function seedInstructors() {
   };
   const out = {};
   for (const [key, d] of Object.entries(defs)) {
-    out[key] = (await ensureUser({ ...d, role: 'instructor', bio: 'This is placeholder instructor information included with the Global360 sample content.' })).user;
+    out[key] = (await ensureUser({ ...d, role: 'instructor', bio: 'This is placeholder instructor information included with the Global 360 Official (Private) Limited sample content.' })).user;
   }
   return out;
 }
@@ -168,7 +168,7 @@ async function enrollDirect({ user, program, transaction, status }) {
       email: user.email,
       education: 'Sample education entry',
       skills: 'Sample skills entry',
-      motivation: 'This is a sample application created by the Global360 demo seeder for demonstration purposes.',
+      motivation: 'This is a sample application created by the Global 360 Official (Private) Limited demo seeder for demonstration purposes.',
       status: 'approved',
       reviewedAt: new Date(),
     },

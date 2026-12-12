@@ -50,7 +50,7 @@ function CourseCertificates({ courses, loading, error, reload }) {
     try {
       await downloadFile(
         `/student/courses/${item.course.id}/certificate/download`,
-        `Course Completion - ${item.course.title} - Global360.pdf`
+        `Course Completion - ${item.course.title} - Global 360 Official (Private) Limited.pdf`
       );
     } catch (err) {
       toast.error(err.message);
@@ -104,7 +104,7 @@ function CourseCertificates({ courses, loading, error, reload }) {
                   <>
                     <CertificatePreview
                       certificate={certificate}
-                      description={`has successfully completed the course ${item.course.title}, in recognition of their dedication, hard work and valuable contribution to Global360 Agency.`}
+                      description={`has successfully completed the course ${item.course.title}, in recognition of their dedication, hard work and valuable contribution to Global 360 Official (Private) Limited.`}
                     />
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="text-sm text-muted">Certificate {certificate.certificateNumber}</p>
@@ -155,7 +155,7 @@ function InternshipCertificate({ data, loading, error, reload }) {
     try {
       await downloadFile(
         `/student/internship/certificates/${enrollmentId}/download`,
-        `Internship Completion - ${certificate.programTitle} - Global360.pdf`
+        `Internship Completion - ${certificate.programTitle} - Global 360 Official (Private) Limited.pdf`
       );
     } catch (err) {
       toast.error(err.message);

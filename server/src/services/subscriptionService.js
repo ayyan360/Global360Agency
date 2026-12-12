@@ -31,14 +31,15 @@ export async function hasSubscriptionAccess(userId, minimumPlan = 'basic', { tra
   return Boolean(subscription && PLAN_RANK[subscription.plan] >= PLAN_RANK[minimumPlan]);
 }
 
-export async function hasInternshipAccess(userId, programId) {
-  const program = await InternshipProgram.findByPk(programId, { attributes: ['id', 'accessFee'] });
+export async function hasInternshipAccess(userId, programId, { transaction, now } = {}) {
+  const program = await InternshipProgram.findByPk(programId, { attributes: ['id', 'accessFee'], transaction });
   if (!program) return false;
-  if (await hasSubscriptionAccess(userId, 'standard')) return true;
+  if (await hasSubscriptionAccess(userId, 'standard', { transaction, now })) return true;
   if (Number(program.accessFee) <= 0) return true;
   return Boolean(await CertificatePaymentRequest.findOne({
     where: { userId, internshipProgramId: programId, paymentPurpose: 'internship_access', status: 'approved' },
     attributes: ['id'],
+    transaction,
   }));
 }
 

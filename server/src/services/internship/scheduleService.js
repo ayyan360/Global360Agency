@@ -31,10 +31,28 @@ export function hasProgramStarted(program, now = new Date()) {
   return DateTime.fromJSDate(now) >= programBounds(program).start;
 }
 
+export function programDuration(program) {
+  const { timezone } = programPolicy(program);
+  const start = toDate(program.startDate, timezone);
+  const endExclusive = toDate(program.endDate, timezone).plus({ days: 1 });
+  const days = Math.max(1, Math.round(endExclusive.diff(start, 'days').days));
+  const wholeMonths = Math.floor(endExclusive.diff(start, 'months').months);
+  const monthAnchor = start.plus({ months: wholeMonths });
+  const remainingDays = Math.max(0, Math.round(endExclusive.diff(monthAnchor, 'days').days));
+  const nextMonthDays = Math.round(monthAnchor.plus({ months: 1 }).diff(monthAnchor, 'days').days);
+  const months = Math.round((wholeMonths + remainingDays / nextMonthDays) * 10) / 10;
+  const monthText = `${months} ${months === 1 ? 'month' : 'months'}`;
+  return {
+    days,
+    months,
+    label: months < 0.5 ? `${days} days` : `${days} days (about ${monthText})`,
+  };
+}
+
 export function enrollmentPeriod(program, enrolledAt = new Date()) {
   const { timezone } = programPolicy(program);
   const start = DateTime.fromJSDate(enrolledAt, { zone: timezone }).startOf('day');
-  const end = start.plus({ months: 3 }).minus({ days: 1 });
+  const end = start.plus({ days: programDuration(program).days - 1 });
   return { startDate: start.toISODate(), endDate: end.toISODate() };
 }
 

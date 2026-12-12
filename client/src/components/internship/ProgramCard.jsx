@@ -26,7 +26,7 @@ export function ProgramCard({ program }) {
       </p>
       <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted">
         <CalendarDays className="size-3.5 text-primary" aria-hidden="true" />
-        3 months from enrollment
+        {program.durationLabel || `${program.durationMonths} months`} from enrollment
       </p>
       <div className="mt-auto flex items-center justify-between pt-4">
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${w?.isOpen ? 'bg-success-light text-success' : 'bg-slate-100 text-slate-600'}`}>

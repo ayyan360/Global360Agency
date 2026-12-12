@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Award, BookOpen, CheckCircle2, CirclePlay, Clock, Globe, Heart, Lock, PlayCircle, Star, BarChart3 } from 'lucide-react';
+import { Award, BookOpen, CalendarDays, CheckCircle2, CirclePlay, Clock, Globe, Heart, Lock, PlayCircle, Star, BarChart3 } from 'lucide-react';
 import { useApi } from '../../hooks/useApi.js';
 import { useDocumentTitle } from '../../hooks/useCommon.js';
 import { api } from '../../services/api.js';
@@ -11,7 +11,7 @@ import { AccordionItem } from '../../components/common/Accordion.jsx';
 import { CourseThumbnail } from '../../components/courses/CourseThumbnail.jsx';
 import { CourseCard, Rating } from '../../components/courses/CourseCard.jsx';
 import { LEVEL_LABELS } from '../../constants/status.js';
-import { formatDate, formatDuration } from '../../utils/format.js';
+import { formatDate, formatDateTime, formatDuration } from '../../utils/format.js';
 import NotFoundPage from '../errors/NotFoundPage.jsx';
 
 function ReviewForm({ course, onSaved }) {
@@ -102,12 +102,14 @@ export default function CourseDetailPage() {
       const response = await api.post(`/courses/${course.id}/enroll`, { learningMode });
       setEnrollOpen(false);
       if (response.data.data.paymentStatus === 'pending') {
-        toast.success('Submit your payment receipt from My Courses. Access unlocks after admin approval.');
+        toast.success(learningMode === 'live'
+          ? `Your live batch starts ${formatDate(response.data.data.batchStartDate)}. Submit your payment receipt from My Courses; access unlocks after admin approval.`
+          : 'Submit your payment receipt from My Courses; video access unlocks after admin approval.');
         navigate('/student/courses');
         return;
       }
       if (learningMode === 'live') {
-        toast.success('Live learning selected. Your schedule is available in My Courses.');
+        toast.success(`Your live batch starts ${formatDate(response.data.data.batchStartDate)}. Your schedule is available in My Courses.`);
         navigate('/student/courses');
       } else {
         toast.success('You are enrolled in video lessons. Happy learning!');
@@ -163,6 +165,12 @@ export default function CourseDetailPage() {
                   <ProgressBar value={v.progress} label="Course progress" />
                   <p className="mt-1 text-xs text-muted">{v.completedLessons} of {v.totalLessons} lessons completed</p>
                 </div>
+              )}
+              {v.isEnrolled && learningMode === 'live' && enrollment.batchStartDate && (
+                <p className="mt-4 inline-flex items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-sm font-semibold text-primary">
+                  <CalendarDays className="size-4" aria-hidden="true" />
+                  Your live batch starts {formatDate(enrollment.batchStartDate)}
+                </p>
               )}
               <div className="mt-6 flex flex-wrap gap-3">
                 {v.isEnrolled && paymentStatus === 'pending' && !accessActive ? (
@@ -359,6 +367,29 @@ export default function CourseDetailPage() {
                 <span className="mt-3 block font-semibold">Learn live with an experienced tutor</span>
                 <span className="mt-1 block text-sm text-muted">Scheduled classes with an experienced tutor.</span>
                 <span className="mt-3 block text-sm font-bold text-primary">{liveAccessLabel}</span>
+                <span className="mt-3 flex items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 p-2.5 text-sm font-semibold text-primary">
+                  <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+                  Next batch starts {formatDate(course.nextLiveBatchStartDate)}
+                </span>
+                <span className="mt-1 block text-xs text-muted">If payment approval is delayed past this date, you’ll move to the next batch.</span>
+                {course.nextLiveBatchSessions?.length ? (
+                  <span className="mt-3 block rounded-lg border border-line p-3">
+                    <span className="block text-sm font-semibold text-ink">Scheduled classes</span>
+                    {course.nextLiveBatchSessions.map((session) => (
+                      <span key={session.id} className="mt-2 block text-sm font-medium text-ink">
+                        {session.title}
+                        <span className="mt-0.5 block text-xs font-normal text-muted">
+                          {formatDateTime(session.startsAt)} · {session.durationMinutes} minutes
+                        </span>
+                      </span>
+                    ))}
+                    <span className="mt-2 block text-xs font-normal text-muted">Times are shown in your local timezone.</span>
+                  </span>
+                ) : (
+                  <span className="mt-3 block rounded-lg bg-primary-50 p-3 text-xs font-normal text-muted">
+                    Class times for this batch have not been published yet. You can still enroll; the timetable will appear in My Courses when ready.
+                  </span>
+                )}
                 <span className="mt-1 block text-xs text-muted">Complete the course to earn a voucher for an eligible internship certificate.</span>
               </button>
             </div>

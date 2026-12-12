@@ -17,8 +17,10 @@ import { NotificationBell } from '../components/layout/NotificationBell.jsx';
 import LoginPage from '../pages/auth/LoginPage.jsx';
 import CourseDetailPage from '../pages/public/CourseDetailPage.jsx';
 import CourseOutlinePage from '../pages/public/CourseOutlinePage.jsx';
+import InternshipDetailPage from '../pages/internship/InternshipDetailPage.jsx';
 import InternshipTaskDetailPage from '../pages/student/InternshipTaskDetailPage.jsx';
 import InternshipCertificatePage from '../pages/student/InternshipCertificatePage.jsx';
+import InternshipApplyPage from '../pages/internship/InternshipApplyPage.jsx';
 import VerifyCertificatePage from '../pages/public/VerifyCertificatePage.jsx';
 import { ApiError } from '../services/api.js';
 
@@ -39,6 +41,7 @@ function mockCourseDetail({
   liveCourseFee = 3000,
   certificateFee = 1000,
   hasVideoLessons = true,
+  nextLiveBatchSessions = [],
 } = {}) {
   apiMock.get.mockImplementation(async (url) => {
     if (url === '/auth/me') return { data: { data: { user: null } } };
@@ -61,6 +64,8 @@ function mockCourseDetail({
             videoCourseFee,
             liveCourseFee,
             certificateFee,
+            nextLiveBatchStartDate: '2026-12-16',
+            nextLiveBatchSessions,
             hasVideoLessons,
             isSample: false,
             modules: [{
@@ -99,6 +104,102 @@ beforeEach(() => {
 });
 
 describe('Pages', () => {
+  it('shows the program-specific internship duration instead of a fixed three months', async () => {
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/auth/me') return { data: { data: { user: null } } };
+      if (url === '/internships/program-one') {
+        return {
+          data: {
+            data: {
+              id: 'program-id',
+              slug: 'program-one',
+              title: 'Program One',
+              track: 'Web Development',
+              shortDescription: 'A practical internship',
+              description: 'Program details.',
+              durationMonths: 1.5,
+              durationLabel: '45 days (about 1.5 months)',
+              workingDays: [1, 2, 3, 4, 5],
+              applicationWindow: { isOpen: true },
+              viewer: null,
+              accessFee: 0,
+              certificateFee: 0,
+              certificateThreshold: 70,
+              completionRules: { minCompletionPercent: 80 },
+              objectives: [],
+              skills: [],
+              weeklyCurriculum: [],
+              eligibility: [],
+              timezone: 'Asia/Karachi',
+            },
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/internship/:slug" element={<InternshipDetailPage />} />
+      </Routes>,
+      { route: '/internship/program-one' }
+    );
+
+    expect(await screen.findByText('45 days (about 1.5 months) · starts on enrollment')).toBeVisible();
+    expect(screen.getByText('45 days (about 1.5 months) from enrollment')).toBeVisible();
+    expect(screen.queryByText('3 months from enrollment')).not.toBeInTheDocument();
+  });
+
+  it('lets a student apply while an internship pass receipt is pending', async () => {
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/auth/me') {
+        return { data: { data: { user: { id: 'student-id', name: 'Student One', email: 'student@example.com', role: 'student' } } } };
+      }
+      if (url === '/internships/program-one') {
+        return {
+          data: {
+            data: {
+              id: 'program-id',
+              title: 'Program One',
+              track: 'Web Development',
+              certificateThreshold: 70,
+              certificateFee: 0,
+              applicationWindow: { isOpen: true },
+              viewer: {
+                enrollment: null,
+                application: null,
+                access: {
+                  entitled: false,
+                  payment: { required: true, status: 'pending', amount: 2200, currency: 'PKR' },
+                },
+              },
+            },
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    apiMock.post.mockResolvedValue({ data: { data: { status: 'pending' } } });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/internship/apply/:slug" element={<InternshipApplyPage />} />
+      </Routes>,
+      { route: '/internship/apply/program-one' }
+    );
+
+    expect(await screen.findByText(/admin will review the application and receipt together/i)).toBeVisible();
+    await userEvent.type(screen.getByPlaceholderText(/Tell us about your motivation/), 'I want to gain practical experience and useful feedback.');
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
+
+    expect(await screen.findByText(/application and internship pass receipt/i)).toBeVisible();
+    expect(apiMock.post).toHaveBeenCalledWith('/internships/program-id/applications', expect.objectContaining({
+      motivation: 'I want to gain practical experience and useful feedback.',
+      agreeToTerms: true,
+    }));
+  });
+
   it('wraps long task text so the task detail layout can shrink on mobile', async () => {
     const longText = 'taskcontent'.repeat(40);
     apiMock.get.mockImplementation(async (url) => {
@@ -322,8 +423,35 @@ describe('Pages', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getAllByText('Free')).toHaveLength(2);
     expect(screen.getByRole('button', { name: /Learn with video lessons/ })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Learn live with an experienced tutor/ })).toBeEnabled();
+    const liveOption = screen.getByRole('button', { name: /Learn live with an experienced tutor/ });
+    expect(liveOption).toBeEnabled();
+    expect(liveOption).toHaveTextContent(/Next batch starts/);
+    expect(liveOption).toHaveTextContent(/Class times for this batch have not been published yet/);
     expect(screen.queryByText(/subscription required/i)).not.toBeInTheDocument();
+  });
+
+  it('previews the next live batch timetable before enrollment without exposing meeting links', async () => {
+    mockCourseDetail({
+      nextLiveBatchSessions: [{
+        id: 'session-one',
+        title: 'Live class 1',
+        startsAt: '2026-12-16T07:00:00.000Z',
+        durationMinutes: 60,
+      }],
+    });
+    renderWithProviders(
+      <Routes>
+        <Route path="/courses/:slug" element={<CourseDetailPage />} />
+      </Routes>,
+      { route: '/courses/course-one' }
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log in to Enroll' }));
+    const liveOption = await screen.findByRole('button', { name: /Learn live with an experienced tutor/ });
+    expect(liveOption).toHaveTextContent('Live class 1');
+    expect(liveOption).toHaveTextContent('60 minutes');
+    expect(liveOption).toHaveTextContent(/local timezone/);
+    expect(liveOption).not.toHaveTextContent(/meet\.google\.com/);
   });
 
   it('disables video enrollment without uploaded lessons while keeping live enrollment free of certificate fees', async () => {

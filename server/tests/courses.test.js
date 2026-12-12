@@ -2,6 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import sharp from 'sharp';
+import { nextCourseBatchStartDate } from '../src/utils/courseBatches.js';
 import { app, resetDatabase, createUser, agentFor, createCourse, closeDb, PNG_BYTES } from './helpers.js';
 import { LessonProgress, CourseEnrollment, CourseCertificate, CourseCompletionVoucher } from '../src/models/index.js';
 
@@ -42,7 +43,36 @@ describe('Courses and learning', () => {
     assert.equal(res.body.data.modules[0].lessons.length, 3);
     assert.equal(res.body.data.modules[0].lessons[0].videoUrl, undefined, 'video URLs are not exposed in the outline');
     assert.equal(res.body.data.hasVideoLessons, true);
+    assert.equal(res.body.data.nextLiveBatchStartDate, nextCourseBatchStartDate());
     assert.equal((await request(app).get(`/api/courses/${draft.course.slug}`)).status, 404);
+  });
+
+  it('previews the next batch schedule publicly without exposing live meeting links', async () => {
+    const { course } = await createCourse({ lessons: 1 });
+    const batchStartDate = nextCourseBatchStartDate();
+    const admin = await agentFor(await createUser('admin'));
+    const scheduled = await admin.post(`/api/admin/courses/${course.id}/live-sessions`).send({
+      title: 'Live class 1',
+      startsAt: new Date(`${batchStartDate}T07:00:00.000Z`).toISOString(),
+      batchStartDate,
+      durationMinutes: 60,
+      meetingUrl: 'https://meet.google.com/private-meeting',
+    });
+    assert.equal(scheduled.status, 201);
+
+    const detail = await request(app).get(`/api/courses/${course.slug}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.body.data.nextLiveBatchStartDate, batchStartDate);
+    assert.equal(detail.body.data.nextLiveBatchSessions.length, 1);
+    assert.equal(detail.body.data.nextLiveBatchSessions[0].title, 'Live class 1');
+    assert.equal(detail.body.data.nextLiveBatchSessions[0].durationMinutes, 60);
+    assert.equal(detail.body.data.nextLiveBatchSessions[0].meetingUrl, undefined);
+  });
+
+  it('assigns the next live batch using the Karachi calendar boundaries', () => {
+    assert.equal(nextCourseBatchStartDate(new Date('2026-01-15T18:59:00.000Z')), '2026-01-16');
+    assert.equal(nextCourseBatchStartDate(new Date('2026-01-15T19:00:00.000Z')), '2026-02-01');
+    assert.equal(nextCourseBatchStartDate(new Date('2026-01-31T18:59:00.000Z')), '2026-02-01');
   });
 
   it('blocks video enrollment without uploaded lessons but still permits live enrollment', async () => {
@@ -60,6 +90,7 @@ describe('Courses and learning', () => {
     const live = await learner.post(`/api/courses/${course.id}/enroll`).send({ learningMode: 'live' });
     assert.equal(live.status, 201);
     assert.equal(live.body.data.learningMode, 'live');
+    assert.equal(live.body.data.batchStartDate, nextCourseBatchStartDate());
   });
 
   it('resizes uploaded course thumbnails to WebP and serves only the current version', async () => {
@@ -112,18 +143,37 @@ describe('Courses and learning', () => {
     const learner = await createUser('student');
     const learnerAgent = await agentFor(learner);
     const admin = await agentFor(await createUser('admin'));
-    const startsAt = new Date(Date.now() + 86400000).toISOString();
+    const batchStartDate = nextCourseBatchStartDate();
+    const startsAt = new Date(`${batchStartDate}T07:00:00.000Z`).toISOString();
+    const invalidFirstClass = await admin.post(`/api/admin/courses/${course.id}/live-sessions`).send({
+      title: 'Too late for first class',
+      startsAt: new Date(new Date(startsAt).getTime() + 86400000).toISOString(),
+      batchStartDate,
+      durationMinutes: 60,
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+    });
+    assert.equal(invalidFirstClass.status, 400);
     const session = await admin.post(`/api/admin/courses/${course.id}/live-sessions`).send({
       title: 'Tutor session 1',
       startsAt,
+      batchStartDate,
       durationMinutes: 60,
       meetingUrl: 'https://meet.google.com/abc-defg-hij',
     });
     assert.equal(session.status, 201);
+    const otherBatchSession = await admin.post(`/api/admin/courses/${course.id}/live-sessions`).send({
+      title: 'Other cohort session',
+      startsAt: '2099-01-16T07:00:00.000Z',
+      batchStartDate: '2099-01-16',
+      durationMinutes: 60,
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+    });
+    assert.equal(otherBatchSession.status, 201);
 
     const enrolled = await learnerAgent.post(`/api/courses/${course.id}/enroll`).send({ learningMode: 'live' });
     assert.equal(enrolled.status, 201);
     assert.equal(enrolled.body.data.paymentStatus, 'pending');
+    assert.equal(enrolled.body.data.batchStartDate, batchStartDate);
     assert.equal((await learnerAgent.get(`/api/lessons/${lessons[0].id}`)).status, 403);
     let item = (await learnerAgent.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);
     assert.equal(item.liveCoursePayment.required, true);
@@ -136,10 +186,16 @@ describe('Courses and learning', () => {
     const pending = await admin.get('/api/admin/certificate-payments?paymentPurpose=course_enrollment&status=pending');
     assert.equal(pending.status, 200);
     assert.equal(pending.body.data[0].certificate.title, course.title);
+    await CourseEnrollment.update(
+      { batchStartDate: '2000-01-16' },
+      { where: { id: enrolled.body.data.enrollmentId } }
+    );
     assert.equal((await admin.post(`/api/admin/certificate-payments/${receipt.body.data.id}/review`).send({ decision: 'approve' })).status, 200);
 
     item = (await learnerAgent.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);
     assert.equal(item.paymentStatus, 'approved');
+    assert.equal(item.batchStartDate, batchStartDate, 'late payment approval moves the learner to the next upcoming batch');
+    assert.equal(item.liveSessions.length, 1, 'learners only see their assigned batch sessions');
     assert.equal(item.liveSessions[0].meetingUrl, 'https://meet.google.com/abc-defg-hij');
     assert.equal((await admin.post(`/api/admin/courses/${course.id}/enrollments/${enrolled.body.data.enrollmentId}/complete`)).status, 200);
     const completed = (await learnerAgent.get('/api/student/courses')).body.data.find((entry) => entry.course.id === course.id);

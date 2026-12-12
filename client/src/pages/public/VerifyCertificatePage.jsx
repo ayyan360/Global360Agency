@@ -20,7 +20,7 @@ export default function VerifyCertificatePage() {
         <div className="text-center">
           <LogoMark className="mx-auto size-12" />
           <h1 className="mt-4 text-3xl font-bold">Certificate Verification</h1>
-          <p className="mt-2 text-muted">Check that a Global360 course or internship certificate is genuine and currently valid.</p>
+          <p className="mt-2 text-muted">Check that a Global 360 Official (Private) Limited course or internship certificate is genuine and currently valid.</p>
         </div>
         <form
           className="mx-auto mt-8 flex max-w-xl gap-2"
@@ -44,7 +44,7 @@ export default function VerifyCertificatePage() {
                 <div>
                   <p className="font-semibold text-ink">{data.valid ? 'Valid certificate' : data.status === 'revoked' ? 'This certificate has been revoked' : 'Certificate not found'}</p>
                   <p className="text-sm text-muted">
-                    {data.valid ? 'This certificate was issued by Global360 and is currently valid.' : data.status === 'revoked' ? 'It is no longer valid and should not be relied upon.' : 'No certificate matches this ID. Check the ID and try again.'}
+                    {data.valid ? 'This certificate was issued by Global 360 Official (Private) Limited and is currently valid.' : data.status === 'revoked' ? 'It is no longer valid and should not be relied upon.' : 'No certificate matches this ID. Check the ID and try again.'}
                   </p>
                 </div>
               </div>

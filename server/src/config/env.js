@@ -49,7 +49,7 @@ const schema = z.object({
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   ENABLE_JOBS: bool(true),
   SERVE_CLIENT: bool(false),
-  CERTIFICATE_ISSUER_NAME: z.string().default('Global360 Internship Program'),
+  CERTIFICATE_ISSUER_NAME: z.string().default('Global 360 Official (Private) Limited'),
   CERTIFICATE_SIGNATORY_NAME: z.string().optional(),
   CERTIFICATE_SIGNATORY_TITLE: z.string().optional(),
   ADMIN_NAME: z.string().optional(),

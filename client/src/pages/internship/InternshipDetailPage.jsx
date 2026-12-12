@@ -21,6 +21,7 @@ export default function InternshipDetailPage() {
   const off = [1, 2, 3, 4, 5, 6, 7].filter((d) => !p.workingDays.includes(d)).map((d) => WEEKDAYS[d]);
   const w = p.applicationWindow;
   const viewer = p.viewer;
+  const durationLabel = p.durationLabel || `${p.durationMonths} months`;
   const access = viewer?.access;
   const accessFee = Number(p.accessFee);
   const accessLabel = access?.accessSource === 'subscription'
@@ -45,7 +46,7 @@ export default function InternshipDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="grid size-11 place-items-center rounded-xl bg-white text-primary shadow-sm"><TrackIcon track={p.track} /></span>
                 <Badge>{p.track}</Badge>
-                <Badge tone="neutral">{p.durationMonths} months · starts on enrollment</Badge>
+                <Badge tone="neutral">{durationLabel} · starts on enrollment</Badge>
                 {p.isSample && <Badge tone="outline">Sample program</Badge>}
               </div>
               <h1 className="mt-4 text-3xl font-bold sm:text-4xl">{p.title}</h1>
@@ -53,7 +54,7 @@ export default function InternshipDetailPage() {
             </div>
             <div className="card w-full max-w-sm p-5">
               <dl className="space-y-3 text-sm">
-                <div className="flex justify-between gap-3"><dt className="text-muted">Your schedule</dt><dd className="text-right font-medium">3 months from enrollment</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Your schedule</dt><dd className="text-right font-medium">{durationLabel} from enrollment</dd></div>
                 {w.closesAt && <div className="flex justify-between gap-3"><dt className="text-muted">Apply by</dt><dd className="text-right font-medium">{formatDateTime(w.closesAt)}</dd></div>}
                 {p.seatsRemaining !== null && <div className="flex justify-between gap-3"><dt className="text-muted">Seats remaining</dt><dd className="font-medium">{p.seatsRemaining}</dd></div>}
                 <div className="flex justify-between gap-3"><dt className="text-muted">Access</dt><dd className="text-right font-semibold text-primary">{accessLabel}</dd></div>
@@ -75,7 +76,7 @@ export default function InternshipDetailPage() {
 
           <section className="grid gap-4 sm:grid-cols-4">
             {[
-              [CalendarDays, `${p.durationMonths} Months`, 'Duration'],
+              [CalendarDays, durationLabel, 'Duration'],
               [Clock, `${p.workingDays.length} Days/Week`, working.length === 5 && off.join() === 'Saturday,Sunday' ? 'Mon – Fri' : working.map((d) => d.slice(0, 3)).join(', ')],
               [CalendarOff, off.length ? off.map((d) => d.slice(0, 3)).join(' & ') : 'None', 'Days off'],
               [Award, 'Certificate', `At ${p.certificateThreshold}%+ final score`],

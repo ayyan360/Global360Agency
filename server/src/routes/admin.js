@@ -76,6 +76,7 @@ r.get('/internship-reports/:id/participants.csv', perm('reports:view'), v({ para
 const am = perm('applications:manage');
 r.get('/internship-applications', am, v({ query: S.applicationListQuery }), A.listApplications);
 r.get('/internship-applications/:id', am, v({ params: idParam }), A.getApplication);
+r.get('/internship-applications/:id/pass-receipt', am, v({ params: idParam }), A.downloadApplicationPassReceipt);
 r.post('/internship-applications/:id/decision', am, v({ params: idParam, body: S.applicationDecisionBody }), A.decideApplication);
 
 // Enrollments / participants

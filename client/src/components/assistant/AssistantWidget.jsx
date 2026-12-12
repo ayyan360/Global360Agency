@@ -8,7 +8,7 @@ import { getAssistantPageContext } from './pageContext.js';
 
 const GREETING = {
   role: 'assistant',
-  content: "Hi! I can explain topics, help with your courses, or guide you around Global360. What would you like help with?",
+  content: "Hi! I can explain topics, help with your courses, or guide you around Global 360 Official (Private) Limited. What would you like help with?",
 };
 
 export function AssistantWidget() {
@@ -87,7 +87,7 @@ function AssistantChat() {
               <h2 className="text-sm font-semibold text-white">AI learning &amp; platform assistant</h2>
               <p className="mt-1 flex items-center gap-1.5 text-xs text-white/80">
                 <span className="size-1.5 rounded-full bg-emerald-300" aria-hidden="true" />
-                Learn and navigate Global360
+                Learn and navigate Global 360 Official (Private) Limited
               </p>
             </div>
             <button type="button" onClick={() => setOpen(false)} className="relative rounded-xl p-2 text-white/90 transition hover:bg-white/15" aria-label="Close learning assistant">
@@ -107,7 +107,7 @@ function AssistantChat() {
                     </span>
                   )}
                   <div className={`max-w-[86%] ${isUser ? 'text-right' : ''}`}>
-                    {isGreeting && <p className="mb-1.5 ml-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Your Global360 guide</p>}
+                    {isGreeting && <p className="mb-1.5 ml-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Your Global 360 Official (Private) Limited guide</p>}
                     <div className={`rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${isUser ? 'whitespace-pre-wrap rounded-br-md bg-gradient-to-br from-primary to-[#5420c5] text-left text-white shadow-sm shadow-primary/20' : 'rounded-bl-md border border-primary-100 bg-white text-ink shadow-[0_3px_12px_-8px_rgba(23,21,43,0.28)]'}`}>
                       {isUser ? message.content : <AssistantMarkdown content={message.content} />}
                     </div>
@@ -154,7 +154,7 @@ function AssistantChat() {
           </div>
 
           <form onSubmit={sendMessage} className="border-t border-line bg-white p-3.5">
-            <label htmlFor="assistant-message" className="sr-only">Ask a question about learning or Global360</label>
+            <label htmlFor="assistant-message" className="sr-only">Ask a question about learning or Global 360 Official (Private) Limited</label>
             <div className="flex items-end gap-2 rounded-2xl border border-line bg-page/60 p-1.5 transition focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-primary/10">
               <textarea
                 id="assistant-message"

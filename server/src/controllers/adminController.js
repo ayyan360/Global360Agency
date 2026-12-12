@@ -106,6 +106,16 @@ export async function evaluateProgram(req, res) {
 // ----- Applications -----
 export const listApplications = async (req, res) => list(res, await applications.adminListApplications(req.valid.query));
 export const getApplication = async (req, res) => ok(res, await applications.adminGetApplication(req.params.id));
+export async function downloadApplicationPassReceipt(req, res) {
+  const receipt = await applications.getApplicationPassReceipt(req.params.id);
+  res.setHeader('Content-Type', receipt.mimeType);
+  res.setHeader('Content-Length', String(receipt.sizeBytes));
+  res.setHeader('Content-Disposition', 'inline; filename="internship-pass-receipt"');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox");
+  res.setHeader('Cache-Control', 'private, no-store');
+  receipt.stream.pipe(res);
+}
 export const decideApplication = async (req, res) => ok(res, await applications.decideApplication(req.user, req.params.id, req.valid.body, ctx(req)));
 
 // ----- Enrollments -----

@@ -33,6 +33,7 @@ export default function InternshipApplyPage() {
   const [submitError, setSubmitError] = useState(null);
   const [done, setDone] = useState(false);
   const [autoApproved, setAutoApproved] = useState(false);
+  const [combinedReview, setCombinedReview] = useState(false);
   useDocumentTitle('Apply for Internship');
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema), values: { fullName: user?.name || '', phone: user?.phone || '', education: '', experience: '', skills: '', motivation: '', portfolioUrl: '' } });
 
@@ -50,7 +51,7 @@ export default function InternshipApplyPage() {
         ? 'You are already enrolled in this internship.'
         : viewer?.application && ['pending', 'under_review', 'waitlisted'].includes(viewer.application.status)
           ? 'You already have an active application for this program.'
-            : !viewer?.access?.entitled
+          : !viewer?.access?.entitled && viewer?.access?.payment?.status !== 'pending'
                 ? 'Purchase a standalone pass or use Standard/Premium access to apply.'
           : !program.applicationWindow.isOpen
             ? 'Applications for this program are not open.'
@@ -61,6 +62,7 @@ export default function InternshipApplyPage() {
     try {
       const response = await api.post(`/internships/${program.id}/applications`, { ...values, agreeToTerms: agree });
       setAutoApproved(response.data.data.status === 'approved');
+      setCombinedReview(viewer?.access?.payment?.status === 'pending');
       setDone(true);
       window.scrollTo(0, 0);
     } catch (err) {
@@ -86,7 +88,9 @@ export default function InternshipApplyPage() {
               <h1 className="mt-4 text-2xl font-bold">{autoApproved ? 'You’re enrolled' : 'Application submitted'}</h1>
               <p className="mt-2 max-w-md text-muted">
                 {autoApproved
-                  ? `Your active subscription includes ${program.title}. Your internship dashboard is ready.`
+                  ? `Your internship access is confirmed. Your internship dashboard for ${program.title} is ready.`
+                  : combinedReview
+                    ? <>Your application and internship pass receipt for <b>{program.title}</b> are awaiting one admin review. We'll notify you when a decision is made.</>
                   : <>Thanks for applying to <b>{program.title}</b>. Your application is pending review. We'll notify you in your dashboard when it has been reviewed.</>}
               </p>
               <div className="mt-6 flex gap-3">
@@ -97,7 +101,7 @@ export default function InternshipApplyPage() {
           ) : (
             <>
               <h1 className="text-2xl font-bold">Apply for Internship</h1>
-              <p className="mt-1 text-sm text-muted">Fill in your details to apply for <b className="text-ink">{program.title}</b> ({program.track}). If approved, your 3-month schedule starts on your enrollment date.</p>
+              <p className="mt-1 text-sm text-muted">Fill in your details to apply for <b className="text-ink">{program.title}</b> ({program.track}). If approved, your internship runs for {program.durationLabel || `${program.durationMonths} months`}, starting on your enrollment date.</p>
               {blocked ? (
                 <div className="mt-6 space-y-4">
                   <Alert tone="warning" title="You can't apply right now">{blocked}</Alert>
@@ -111,6 +115,9 @@ export default function InternshipApplyPage() {
                           receiptEndpoint={`/student/internships/${program.id}/access/payment-receipt`}
                           heading="Purchase this internship pass"
                           paymentLabel="standalone internship access fee"
+                          reviewMessage="An admin will review your pass receipt together with your application. You will not need a separate pass approval."
+                          pendingMessage="Your receipt is pending. You can submit your application now; an admin will review both together."
+                          successMessage="Receipt submitted. You can now submit your application; an admin will review both together."
                           onSubmitted={reload}
                         />
                       ) : (
@@ -126,6 +133,12 @@ export default function InternshipApplyPage() {
                   </div>
                 </div>
               ) : (
+                <>
+                {viewer?.access?.payment?.status === 'pending' && (
+                  <Alert tone="info" className="mt-5" title="Pass receipt awaiting review">
+                    Submit your application below. An admin will review the application and receipt together, so there is only one approval.
+                  </Alert>
+                )}
                 <form onSubmit={handleSubmit(onSubmit)} className="mt-6 grid gap-4 sm:grid-cols-2" noValidate>
                   {submitError && <Alert tone="danger" className="sm:col-span-2">{submitError}</Alert>}
                   <Input label="Full name" required autoComplete="name" error={errors.fullName?.message} {...register('fullName')} />
@@ -146,6 +159,7 @@ export default function InternshipApplyPage() {
                     Already applied? <Link to="/student/internship" className="link">Track your application</Link>
                   </p>
                 </form>
+                </>
               )}
             </>
           )}

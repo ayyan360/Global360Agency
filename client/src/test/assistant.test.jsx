@@ -77,7 +77,7 @@ The page shows **course completion**.
     render(<MemoryRouter initialEntries={['/student']}><AssistantWidget /></MemoryRouter>);
 
     await user.click(screen.getByRole('button', { name: 'Open learning assistant' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Ask a question about learning or Global360' }), { target: { value: 'What does a div do?' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask a question about learning or Global 360 Official (Private) Limited' }), { target: { value: 'What does a div do?' } });
     await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/ai-assistant/chat', {
@@ -111,7 +111,7 @@ The page shows **course completion**.
     const { rerender } = render(<MemoryRouter initialEntries={['/student']}><AssistantWidget /></MemoryRouter>);
 
     await user.click(screen.getByRole('button', { name: 'Open learning assistant' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Ask a question about learning or Global360' }), { target: { value: 'A private question for user one?' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask a question about learning or Global 360 Official (Private) Limited' }), { target: { value: 'A private question for user one?' } });
     await user.click(screen.getByRole('button', { name: 'Send message' }));
     expect(await screen.findByText('A private reply for user one.')).toBeInTheDocument();
 
@@ -121,6 +121,6 @@ The page shows **course completion**.
     expect(screen.queryByText('A private question for user one?')).not.toBeInTheDocument();
     expect(screen.queryByText('A private reply for user one.')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open learning assistant' }));
-    expect(screen.getByText(/I can explain topics, help with your courses, or guide you around Global360/)).toBeInTheDocument();
+    expect(screen.getByText(/I can explain topics, help with your courses, or guide you around Global 360 Official \(Private\) Limited/)).toBeInTheDocument();
   });
 });

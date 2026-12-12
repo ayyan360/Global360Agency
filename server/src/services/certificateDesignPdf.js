@@ -16,7 +16,7 @@ function renderCertificatePdf({ recipientName, title, description, completionDat
     size: 'A4',
     layout: 'landscape',
     margin: 0,
-    info: { Title: title, Author: 'Global360', Subject: `Certificate ${certificateNumber}` },
+    info: { Title: title, Author: 'Global 360 Official (Private) Limited', Subject: `Certificate ${certificateNumber}` },
   });
   const chunks = [];
   doc.on('data', (chunk) => chunks.push(chunk));
@@ -56,6 +56,10 @@ function renderCertificatePdf({ recipientName, title, description, completionDat
   });
 
   const idText = verificationUrl ? `${certificateNumber}  |  ${verificationUrl}` : certificateNumber;
+  doc.font('Helvetica').fontSize(5).fillColor(NAVY).text('Issued by Global 360 Official (Private) Limited', 70, height - 17, {
+    width: width - 140,
+    align: 'center',
+  });
   doc.font('Helvetica').fontSize(6).fillColor(NAVY).text(idText, 70, height - 9, {
     width: width - 140,
     align: 'center',

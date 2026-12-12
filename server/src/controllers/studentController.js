@@ -32,6 +32,7 @@ export async function enroll(req, res) {
     slug: course.slug,
     status: enrollment.status,
     learningMode: enrollment.learningMode,
+    batchStartDate: enrollment.batchStartDate,
     paymentStatus: enrollment.paymentStatus,
   });
 }

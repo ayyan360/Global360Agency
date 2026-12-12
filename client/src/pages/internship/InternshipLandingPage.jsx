@@ -115,7 +115,7 @@ export default function InternshipLandingPage() {
       </section>
 
       <section className="container-page py-16" aria-labelledby="why-int">
-        <h2 id="why-int" className="section-title mb-2">Why Join Global360?</h2>
+        <h2 id="why-int" className="section-title mb-2">Why Join Global 360 Official (Private) Limited?</h2>
         <p className="mb-8 text-sm text-muted">Get hands-on experience, improve your skills and boost your career readiness.</p>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {WHY.map((w) => (
@@ -135,7 +135,7 @@ export default function InternshipLandingPage() {
           <div className="card mt-6 p-5">
             <h3 className="font-semibold">Eligibility</h3>
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted">
-              <li>A free Global360 student account</li>
+              <li>A free Global 360 Official (Private) Limited student account</li>
               <li>Around 2–3 hours available each working day</li>
               <li>A computer and a stable internet connection</li>
               <li>Track-specific recommendations are listed on each program page</li>

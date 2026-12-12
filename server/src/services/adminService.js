@@ -1,4 +1,5 @@
 import { Op, QueryTypes } from 'sequelize';
+import { DateTime } from 'luxon';
 import {
   sequelize,
   User,
@@ -26,6 +27,7 @@ import { firstLessonVideoAttribute } from './courseService.js';
 import { issueCourseCertificate } from './courseCertificateService.js';
 import { notify } from './notificationService.js';
 import { youtubeThumbnailUrl } from '../utils/youtube.js';
+import { COURSE_BATCH_TIMEZONE } from '../utils/courseBatches.js';
 import { hasSubscriptionAccess } from './subscriptionService.js';
 
 // ---------------- Dashboard ----------------
@@ -406,6 +408,17 @@ export async function deleteLesson(user, id) {
 
 export async function createCourseLiveSession(user, courseId, data) {
   await findManagedCourse(user, courseId);
+  const sessionDate = DateTime.fromISO(data.startsAt, { setZone: true }).setZone(COURSE_BATCH_TIMEZONE).toISODate();
+  if (sessionDate < data.batchStartDate) {
+    throw badRequest('A live class cannot be scheduled before its batch start date.');
+  }
+  const firstSession = await CourseLiveSession.findOne({
+    where: { courseId, batchStartDate: data.batchStartDate },
+    order: [['startsAt', 'ASC']],
+  });
+  if (!firstSession && sessionDate !== data.batchStartDate) {
+    throw badRequest('The first class for a batch must take place on its batch start date.');
+  }
   const position = await CourseLiveSession.count({ where: { courseId } });
   return CourseLiveSession.create({ ...data, courseId, position });
 }

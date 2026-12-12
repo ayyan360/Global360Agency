@@ -3,12 +3,13 @@ import { CalendarClock, ExternalLink, Trash2 } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Button, Input } from '../common/ui.jsx';
-import { formatDateTime } from '../../utils/format.js';
+import { formatDate, formatDateTime } from '../../utils/format.js';
 
 export function CourseLiveScheduleManager({ course, onChanged }) {
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
+  const [batchStartDate, setBatchStartDate] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [meetingUrl, setMeetingUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,11 +21,13 @@ export function CourseLiveScheduleManager({ course, onChanged }) {
       await api.post(`/admin/courses/${course.id}/live-sessions`, {
         title,
         startsAt: new Date(startsAt).toISOString(),
+        batchStartDate,
         durationMinutes: Number(durationMinutes),
         meetingUrl,
       });
       setTitle('');
       setStartsAt('');
+      setBatchStartDate('');
       setMeetingUrl('');
       toast.success('Live class added to the course schedule.');
       onChanged();
@@ -52,7 +55,7 @@ export function CourseLiveScheduleManager({ course, onChanged }) {
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold">Live class schedule</h2>
-        <p className="mt-1 text-sm text-muted">Add the class time and Google Meet link. Eligible Premium learners, approved standalone purchasers, and learners enrolled in a free live course can see these links. Times are entered in your local timezone.</p>
+        <p className="mt-1 text-sm text-muted">Schedule each class for a cohort starting on the 1st or 16th of a month. The first class must be on the batch start date. Batch dates use Asia/Karachi; class times are entered in your local timezone. Eligible learners see only their cohort links.</p>
         {Number(course.liveCourseFee) <= 0 && (
           <p className="mt-3 rounded-lg bg-warning-light p-3 text-sm text-amber-700">
             Premium subscribers can select live learning. Set a positive live-course fee under course Details to allow standalone purchases.
@@ -61,6 +64,7 @@ export function CourseLiveScheduleManager({ course, onChanged }) {
       </div>
       <form onSubmit={addSession} className="grid gap-4 rounded-xl border border-line p-4 md:grid-cols-2">
         <Input label="Class title" required value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} />
+        <Input label="Batch start / first class date" type="date" required value={batchStartDate} onChange={(event) => setBatchStartDate(event.target.value)} hint="Cohorts start on the 1st or 16th." />
         <label className="block text-sm font-medium">
           Starts at (your local time)
           <input required type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-1.5 h-11 w-full rounded-[10px] border border-line bg-white px-3 text-sm focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/15" />
@@ -76,6 +80,7 @@ export function CourseLiveScheduleManager({ course, onChanged }) {
               <CalendarClock className="size-5 shrink-0 text-primary" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{session.title}</p>
+                <p className="text-xs font-semibold text-primary">{session.batchStartDate ? `Batch starting ${formatDate(session.batchStartDate)}` : 'Legacy session · visible to all batches'}</p>
                 <p className="text-sm text-muted">{formatDateTime(session.startsAt)} · {session.durationMinutes} minutes</p>
                 <a href={session.meetingUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">Open Meet link <ExternalLink className="size-3" /></a>
               </div>

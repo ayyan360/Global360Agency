@@ -9,6 +9,7 @@ import {
   InternshipCertificate,
   InternshipEnrollment,
   InternshipProgram,
+  InternshipApplication,
   Subscription,
   User,
 } from '../models/index.js';
@@ -19,6 +20,7 @@ import { generateStorageKey, getStorage, requireStorage } from './storage/index.
 import { toLimitOffset, pageMeta } from '../utils/pagination.js';
 import { badRequest, conflict, forbidden, notFound, unprocessable } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
+import { nextCourseBatchStartDate, todayInCourseBatchTimezone } from '../utils/courseBatches.js';
 import { activateSubscription, hasInternshipAccess, SUBSCRIPTION_PLANS } from './subscriptionService.js';
 
 const RECEIPT_LIMIT = 5 * 1024 * 1024;
@@ -322,8 +324,18 @@ export async function listPaymentRequests({ status, certificateType, paymentPurp
     distinct: true,
     ...toLimitOffset({ page, pageSize }),
   });
-  return {
-    items: rows.map((row) => ({
+  const items = await Promise.all(rows.map(async (row) => {
+    const linkedApplication = row.paymentPurpose === 'internship_access' && row.status === 'pending'
+      ? await InternshipApplication.findOne({
+          where: {
+            userId: row.userId,
+            programId: row.internshipProgramId,
+            status: ['pending', 'under_review', 'waitlisted'],
+          },
+          attributes: ['id'],
+        })
+      : null;
+    return {
       id: row.id,
       certificateType: row.certificateType,
       status: row.status,
@@ -335,6 +347,7 @@ export async function listPaymentRequests({ status, certificateType, paymentPurp
       feeAmount: row.feeAmount,
       paymentPurpose: row.paymentPurpose,
       receiptUrl: `/api/admin/certificate-payments/${row.id}/receipt`,
+      applicationReviewUrl: linkedApplication ? `/admin/internship-applications/${linkedApplication.id}` : null,
       user: row.user,
       certificate: row.paymentPurpose === 'course_enrollment'
         ? { id: row.courseEnrollment.id, number: null, title: row.courseEnrollment.course.title, fee: row.feeAmount }
@@ -345,7 +358,10 @@ export async function listPaymentRequests({ status, certificateType, paymentPurp
             : row.certificateType === 'course'
               ? { id: row.courseCertificate.id, number: row.courseCertificate.certificateNumber, title: row.courseCertificate.courseTitle, fee: row.feeAmount }
               : { id: row.internshipCertificate.id, number: row.internshipCertificate.certificateNumber, title: row.internshipCertificate.programTitle, fee: row.feeAmount },
-    })),
+    };
+  }));
+  return {
+    items,
     meta: pageMeta({ page, pageSize }, count),
   };
 }
@@ -367,6 +383,20 @@ export async function reviewPaymentRequest(admin, requestId, { decision, note },
     const request = await CertificatePaymentRequest.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!request) throw notFound('Payment request not found.');
     if (request.status !== 'pending') throw conflict('This payment request has already been reviewed.');
+    if (request.paymentPurpose === 'internship_access') {
+      const application = await InternshipApplication.findOne({
+        where: {
+          userId: request.userId,
+          programId: request.internshipProgramId,
+          status: ['pending', 'under_review', 'waitlisted'],
+        },
+        attributes: ['id'],
+        transaction,
+      });
+      if (application) {
+        throw conflict('Review this internship pass receipt from the linked application. Approving the application will approve both.');
+      }
+    }
 
     await request.update({
       status: decision === 'approve' ? 'approved' : 'rejected',
@@ -376,11 +406,23 @@ export async function reviewPaymentRequest(admin, requestId, { decision, note },
     }, { transaction });
 
     const approved = decision === 'approve';
+    let approvedCourseBatchStartDate = null;
     if (request.paymentPurpose === 'course_enrollment' && approved) {
-      await CourseEnrollment.update(
-        { paymentStatus: 'approved' },
-        { where: { id: request.courseEnrollmentId, userId: request.userId }, transaction }
-      );
+      const enrollment = await CourseEnrollment.findOne({
+        where: { id: request.courseEnrollmentId, userId: request.userId },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!enrollment) throw notFound('Course enrollment not found.');
+      const update = { paymentStatus: 'approved' };
+      if (enrollment.learningMode === 'live') {
+        const today = todayInCourseBatchTimezone();
+        if (!enrollment.batchStartDate || enrollment.batchStartDate <= today) {
+          update.batchStartDate = nextCourseBatchStartDate();
+        }
+        approvedCourseBatchStartDate = update.batchStartDate || enrollment.batchStartDate;
+      }
+      await enrollment.update(update, { transaction });
     }
     if (request.paymentPurpose === 'subscription' && approved) {
       await activateSubscription(request.subscriptionId, transaction);
@@ -409,7 +451,9 @@ export async function reviewPaymentRequest(admin, requestId, { decision, note },
         : `${paymentLabel[0].toUpperCase()}${paymentLabel.slice(1)} payment needs attention`,
       message: approved
         ? request.paymentPurpose === 'course_enrollment'
-          ? 'Your course payment has been approved. Your course access is now available in My Courses.'
+          ? approvedCourseBatchStartDate
+            ? `Your course payment is approved. Your live batch begins on ${approvedCourseBatchStartDate}; your course schedule is available in My Courses.`
+            : 'Your course payment has been approved. Your course access is now available in My Courses.'
           : request.paymentPurpose === 'subscription'
             ? 'Your subscription payment has been approved. Your six-month access period has started.'
             : request.paymentPurpose === 'internship_access'
@@ -425,7 +469,12 @@ export async function reviewPaymentRequest(admin, requestId, { decision, note },
       action: `${request.paymentPurpose === 'certificate' ? 'certificate_payment' : `${request.paymentPurpose}_payment`}.${approved ? 'approved' : 'rejected'}`,
       entityType: 'CertificatePaymentRequest',
       entityId: request.id,
-      metadata: { certificateType: request.certificateType, paymentPurpose: request.paymentPurpose, decision },
+      metadata: {
+        certificateType: request.certificateType,
+        paymentPurpose: request.paymentPurpose,
+        decision,
+        ...(approvedCourseBatchStartDate ? { batchStartDate: approvedCourseBatchStartDate } : {}),
+      },
       ip,
       transaction,
     });

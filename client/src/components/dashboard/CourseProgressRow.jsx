@@ -58,6 +58,11 @@ export function CourseProgressRow({ item, showMeta = false, onDownloadCertificat
           )}
         </div>
       </div>
+      {item.learningMode === 'live' && item.batchStartDate && (
+        <div className="rounded-xl border border-primary-200 bg-primary-50 p-3 text-sm text-primary">
+          <span className="font-semibold">Live batch starts:</span> {formatDate(item.batchStartDate)}
+        </div>
+      )}
       {item.paymentStatus === 'pending' && !item.accessActive && (
         <div className="w-full">
           <CertificatePaymentPanel

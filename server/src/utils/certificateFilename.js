@@ -8,5 +8,5 @@ export function certificateFilename(completionType, completionTitle) {
     .slice(0, 120)
     .trim();
   const type = completionType === 'Course' ? 'Course Completion' : 'Internship Completion';
-  return `${type} - ${safeTitle || 'Certificate'} - Global360.pdf`;
+  return `${type} - ${safeTitle || 'Certificate'} - Global 360 Official (Private) Limited.pdf`;
 }

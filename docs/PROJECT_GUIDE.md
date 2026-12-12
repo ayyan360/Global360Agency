@@ -25,7 +25,7 @@ The repository is an npm-workspaces monorepo:
 
 - Register and sign in, update account profile details, and change passwords.
 - View a personalized dashboard with learning activity and database-derived statistics.
-- Subscriptions are optional six-month bundles: Basic includes video courses; Standard includes video courses and internships; Premium includes video and live courses plus internships. Learners can also pay standalone fees; items with no access fee are free. Paid access starts after payment approval. Maintain a wishlist, view progress and track certificate fees.
+- Subscriptions are optional six-month bundles: Basic includes video courses; Standard includes video courses and internships; Premium includes video and live courses plus internships. Learners can also pay standalone fees; items with no access fee are free. Paid access starts after payment approval. Live-course enrollment is assigned to the next twice-monthly cohort (the 16th for enrollments on days 1–15, or the next month's 1st for enrollments on days 16–month-end); if payment approval arrives after the cohort starts, the learner moves to the next cohort. Maintain a wishlist, view progress and track certificate fees.
 - Submit course reviews when eligible and download a course certificate where available.
 - Apply to internship programs with Standard/Premium access, an approved standalone pass, or free access when no pass fee is set. View application status and withdraw an application while its status permits.
 - For an active internship, see the dashboard, weekly task calendar, available task details, submission history, deadlines, reviewer feedback, progress, and certificate eligibility.
@@ -49,7 +49,7 @@ The repository is an npm-workspaces monorepo:
 - View platform and operational dashboards.
 - Manage users, account statuses and staff roles, subject to safeguards such as preventing self-escalation and protecting the last administrator.
 - Create and manage courses, modules, lessons, enrollments, and course publishing state.
-- Create internship programs and configure application dates, capacity, dates, time zone, working days, holidays, release and due times, submission rules, scoring, completion requirements, certificate thresholds, and reviewers.
+- Create internship programs and configure application dates, capacity, task-template dates (which determine each participant's exact schedule length from their enrollment date), time zone, working days, holidays, release and due times, submission rules, scoring, completion requirements, certificate thresholds, and reviewers.
 - Review applications and approve, reject, or waitlist applicants. Approval creates an enrollment transactionally and respects program capacity.
 - Generate, publish, edit, and archive program tasks; manage participants and review submissions.
 - Amend finalized assessments with an audited reason, evaluate participants, issue or revoke certificates, and access reports and CSV exports.

@@ -66,7 +66,7 @@ export default function AdminSettingsPage() {
       </Card>
       <Card>
         <SectionHeader title="Email delivery" />
-        <p className="text-sm text-muted">Email delivery is configured on the server (<code>EMAIL_PROVIDER</code>). When it is not configured, Global360 stores in-app notifications only and never claims an email was sent.</p>
+        <p className="text-sm text-muted">Email delivery is configured on the server (<code>EMAIL_PROVIDER</code>). When it is not configured, Global 360 Official (Private) Limited stores in-app notifications only and never claims an email was sent.</p>
       </Card>
     </form>
   );

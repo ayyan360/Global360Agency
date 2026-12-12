@@ -28,6 +28,7 @@ function getProgramDuration(startDate, endDate) {
   return {
     durationWeeks: Math.ceil(days / 7),
     durationMonths: Math.max(1, Math.ceil(days / (365.2425 / 12))),
+    durationDays: days,
   };
 }
 
@@ -135,7 +136,7 @@ function ProgramForm({ program, onSaved }) {
           <Input label="Task template end date" type="date" required error={errors.endDate?.message} {...register('endDate')} />
           {dateDuration && (
           <p className="text-sm text-muted md:col-span-2">
-              These dates lay out the task template ({dateDuration.durationWeeks} weeks). Each participant's 3-month schedule starts when they are enrolled.
+              These dates set the actual internship length ({dateDuration.durationDays} days / {dateDuration.durationWeeks} weeks). Each participant's schedule of the same length starts when they are enrolled.
           </p>
           )}
         </div>
