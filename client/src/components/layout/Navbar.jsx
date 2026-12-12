@@ -6,6 +6,7 @@ import { ButtonLink } from '../common/ui.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { NotificationBell } from './NotificationBell.jsx';
 import { UserMenu } from './UserMenu.jsx';
+import { ThemePicker } from './ThemePicker.jsx';
 
 const LINKS = [
   { to: '/', label: 'Home', end: true },
@@ -65,6 +66,7 @@ export function Navbar() {
           <SearchBox />
         </div>
         <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <ThemePicker />
           {user ? (
             <>
               <NotificationBell />

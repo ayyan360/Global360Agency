@@ -9,6 +9,7 @@ import { ScrollToTop } from '../components/layout/ScrollToTop.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { STUDENT_NAV, ADMIN_NAV } from '../constants/navigation.js';
 import { titleCase } from '../utils/format.js';
+import { ThemePicker } from '../components/layout/ThemePicker.jsx';
 
 function filterNav(items, can) {
   const visible = items.filter((i) => !i.perms || i.perms.some((p) => can(p)));
@@ -111,6 +112,7 @@ export default function DashboardLayout({ area = 'student' }) {
             <Logo size="sm" />
           </div>
           <div className="ml-auto flex items-center gap-1.5">
+            <ThemePicker />
             <NotificationBell />
             <UserMenu />
           </div>

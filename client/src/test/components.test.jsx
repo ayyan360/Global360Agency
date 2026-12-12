@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,6 +8,8 @@ import { FileUpload } from '../components/forms/FileUpload.jsx';
 import { CourseCard } from '../components/courses/CourseCard.jsx';
 import { CourseThumbnail } from '../components/courses/CourseThumbnail.jsx';
 import { BarChart } from '../components/dashboard/BarChart.jsx';
+import { ThemePicker } from '../components/layout/ThemePicker.jsx';
+import { ThemeProvider } from '../context/ThemeContext.jsx';
 
 const results = {
   completionProgress: 80,
@@ -26,6 +28,58 @@ const results = {
 };
 
 describe('UI components', () => {
+  afterEach(() => {
+    window.localStorage.removeItem('global360-theme');
+    delete document.documentElement.dataset.theme;
+    document.documentElement.style.colorScheme = '';
+  });
+
+  it('lets users select and persist a light or dark theme from the compact icon menu', async () => {
+    render(
+      <ThemeProvider>
+        <ThemePicker />
+      </ThemeProvider>
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Color theme: system' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Dark' }));
+
+    expect(screen.getByRole('button', { name: 'Color theme: dark' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('global360-theme')).toBe('dark');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+  });
+
+  it('follows system color-scheme changes while System is selected', () => {
+    const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    let onChange;
+    const media = {
+      matches: true,
+      addEventListener: vi.fn((_, listener) => {
+        onChange = listener;
+      }),
+      removeEventListener: vi.fn(),
+    };
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => media) });
+    let unmount;
+
+    try {
+      ({ unmount } = render(
+        <ThemeProvider>
+          <ThemePicker />
+        </ThemeProvider>
+      ));
+      expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+
+      media.matches = false;
+      onChange();
+      expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    } finally {
+      unmount?.();
+      if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+      else delete window.matchMedia;
+    }
+  });
+
   it('ProgressBar exposes an accessible, clamped value', () => {
     render(<ProgressBar value={140} label="Course progress" />);
     const bar = screen.getByRole('progressbar', { name: 'Course progress' });
