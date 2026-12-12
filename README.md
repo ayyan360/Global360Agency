@@ -86,7 +86,7 @@ Edit `server/.env`:
 | `GROQ_API_KEY` | Optional Groq API key for the signed-in learning assistant; keep it only in `server/.env` |
 | `GROQ_MODEL` | Groq chat model (defaults to `openai/gpt-oss-120b`) |
 
-The signed-in AI assistant can explain general learning topics and help users navigate Global360. It receives only a validated page category (not page contents or account-specific data) to tailor navigation guidance.
+The signed-in AI assistant can explain general learning topics and guide users through Global360 using a curated product guide. It receives only a validated page category (not live page contents, catalog data, or account-specific data), so it directs users to the site for changing or private details rather than guessing.
 | Learning fees | Configure standalone video/live course fees and internship pass/certificate fees in the relevant admin editors. Subscription plans are Basic PKR 15,000, Standard PKR 30,000, and Premium PKR 50,000, each for six months. |
 | `STORAGE_DRIVER` | `local` (default), `s3` (optional), or `none` (uploads disabled); production needs persistent storage |
 | `ENABLE_JOBS` | Run background jobs inside the API process (default `true`) |

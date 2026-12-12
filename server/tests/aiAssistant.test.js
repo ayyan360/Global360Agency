@@ -37,9 +37,12 @@ describe('Learning assistant service', () => {
       const body = JSON.parse(options.body);
       assert.equal(body.model, 'test-model');
       assert.equal(body.messages[0].role, 'system');
-      assert.match(body.messages[0].content, /any academic or practical topic/);
+      assert.match(body.messages[0].content, /Help with academic and practical topics/);
       assert.match(body.messages[0].content, /Current page category: course details page/);
       assert.match(body.messages[0].content, /payment instructions/);
+      assert.match(body.messages[0].content, /Access starts only after the subscription payment is approved/);
+      assert.match(body.messages[0].content, /Do not guess current course\/program availability/);
+      assert.match(body.messages[0].content, /Admin → Payment Approvals/);
       assert.deepEqual(body.messages[1], { role: 'user', content: 'What does a div do?' });
       return { ok: true, json: async () => ({ choices: [{ message: { content: 'A div groups content.' } }] }) };
     };
