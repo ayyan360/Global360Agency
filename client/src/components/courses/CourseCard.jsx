@@ -40,7 +40,7 @@ export function CourseCard({ course }) {
         <div className="mt-auto flex items-center justify-between pt-4">
           <Rating rating={course.rating} count={course.reviewCount} />
           <span className="text-right text-xs font-semibold text-primary">
-            {`Video: subscription${course.videoCourseFee > 0 ? ` / PKR ${Number(course.videoCourseFee).toLocaleString()}` : ''} · Live: Premium${course.liveCourseFee > 0 ? ` / PKR ${Number(course.liveCourseFee).toLocaleString()}` : ''}`}
+            Video: subscription · Live: Premium
           </span>
         </div>
       </div>

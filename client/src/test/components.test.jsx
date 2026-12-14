@@ -30,18 +30,22 @@ const results = {
 describe('UI components', () => {
   afterEach(() => {
     window.localStorage.removeItem('global360-theme');
+    window.localStorage.removeItem('global360-theme-version');
     delete document.documentElement.dataset.theme;
     document.documentElement.style.colorScheme = '';
   });
 
-  it('lets users select and persist a light or dark theme from the compact icon menu', async () => {
+  it('defaults to light mode and lets users select and persist a dark theme', async () => {
     render(
       <ThemeProvider>
         <ThemePicker />
       </ThemeProvider>
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Color theme: system' }));
+    expect(screen.getByRole('button', { name: 'Color theme: light' })).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Color theme: light' }));
     await userEvent.click(screen.getByRole('button', { name: 'Dark' }));
 
     expect(screen.getByRole('button', { name: 'Color theme: dark' })).toBeInTheDocument();
@@ -49,7 +53,19 @@ describe('UI components', () => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
   });
 
-  it('follows system color-scheme changes while System is selected', () => {
+  it('migrates the previous automatic System default to Light', () => {
+    window.localStorage.setItem('global360-theme', 'system');
+    render(
+      <ThemeProvider>
+        <ThemePicker />
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole('button', { name: 'Color theme: light' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('global360-theme')).toBe('light');
+  });
+
+  it('follows system color-scheme changes when the user selects System', async () => {
     const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     let onChange;
     const media = {
@@ -63,11 +79,15 @@ describe('UI components', () => {
     let unmount;
 
     try {
+      window.localStorage.setItem('global360-theme', 'light');
+      window.localStorage.setItem('global360-theme-version', '2');
       ({ unmount } = render(
         <ThemeProvider>
           <ThemePicker />
         </ThemeProvider>
       ));
+      await userEvent.click(screen.getByRole('button', { name: 'Color theme: light' }));
+      await userEvent.click(screen.getByRole('button', { name: 'System' }));
       expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
 
       media.matches = false;
@@ -139,12 +159,13 @@ describe('UI components', () => {
   it('CourseCard links to the course and does not invent ratings', () => {
     render(
       <MemoryRouter>
-        <CourseCard course={{ id: '1', title: 'Web Basics', slug: 'web-basics', category: 'Web Development', level: 'beginner', lessonCount: 12, rating: null, reviewCount: 0 }} />
+        <CourseCard course={{ id: '1', title: 'Web Basics', slug: 'web-basics', category: 'Web Development', level: 'beginner', lessonCount: 12, rating: null, reviewCount: 0, videoCourseFee: 0, liveCourseFee: 20000 }} />
       </MemoryRouter>
     );
     expect(screen.getByRole('link', { name: 'Web Basics' })).toHaveAttribute('href', '/courses/web-basics');
     expect(screen.getByText('No reviews yet')).toBeInTheDocument();
     expect(screen.getByText('Video: subscription · Live: Premium')).toBeInTheDocument();
+    expect(screen.queryByText(/PKR/)).not.toBeInTheDocument();
   });
 
   it('CourseThumbnail prefers the uploaded image, then falls back to the first lecture thumbnail', () => {
