@@ -1,15 +1,19 @@
 import { createContext, useContext, useLayoutEffect, useState } from 'react';
 
 const STORAGE_KEY = 'global360-theme';
+const STORAGE_VERSION_KEY = 'global360-theme-version';
+const STORAGE_VERSION = '2';
 const PREFERENCES = ['system', 'light', 'dark'];
 const ThemeContext = createContext(null);
 
 function readPreference() {
   try {
     const preference = window.localStorage.getItem(STORAGE_KEY);
-    return PREFERENCES.includes(preference) ? preference : 'system';
+    const isLegacySystemDefault = window.localStorage.getItem(STORAGE_VERSION_KEY) !== STORAGE_VERSION && preference === 'system';
+    if (isLegacySystemDefault) return 'light';
+    return PREFERENCES.includes(preference) ? preference : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 
@@ -28,6 +32,7 @@ export function ThemeProvider({ children }) {
     media?.addEventListener('change', applyTheme);
     try {
       window.localStorage.setItem(STORAGE_KEY, preference);
+      window.localStorage.setItem(STORAGE_VERSION_KEY, STORAGE_VERSION);
     } catch {
       // Theme selection still works for this session when browser storage is unavailable.
     }
